@@ -3,14 +3,18 @@ from typing import Literal
 from itertools import product
 from dataclasses import dataclass
 
-import pandas as pd
+import torch
+# import pandas as pd
 
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 @dataclass
 class GomokuGameConfig:
     n_intersections = 19
     px_canvas_size  = 800
     pawn_radius_ratio = 0.75
+    min_pawns_in_a_row_to_win = 5
 
     def __post_init__(self):
         self.cell_size = self.px_canvas_size / (self.n_intersections + 1)    
@@ -26,7 +30,7 @@ class GomokuGame:
         board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
         board_frame.pack(padx=10, pady=10)
         self.create_game_canvas(board_frame)
-        self.current_player: Literal[0, 1] = 0
+        self.current_player: Literal[1, 2] = 1
     
     def start_game_loop(self):
         self.root.mainloop()
@@ -35,6 +39,13 @@ class GomokuGame:
         self.canvas = tkinter.Canvas(parent, width=800, height=800)
         self.draw_board_on_canvas()
         self.canvas.bind("<Button-1>", self.on_canvas_click)
+
+    def on_canvas_click(self, event: tkinter.Event):
+        intersection_x = _pix_to_board_space(event.x, self.cfg)
+        intersection_y = _pix_to_board_space(event.y, self.cfg)
+        self.board_state[intersection_y,  intersection_x] = self.current_player
+        self.draw_board_on_canvas()
+        self.current_player = 2 if self.current_player == 1 else 1
 
     def draw_board_on_canvas(self):
         self.canvas.delete("all")
@@ -55,27 +66,21 @@ class GomokuGame:
                 intersection_offset, 0,
                 intersection_offset, self.cfg.px_canvas_size,
             )
-        filled_intersections = self.board_state.notna()
+        filled_intersections = self.board_state != 0
+        # print(filled_intersections)
         n_inters_range = range(self.cfg.n_intersections)
         for x, y in product(n_inters_range, n_inters_range):
-            if filled_intersections.iloc[y, x] == True:
+            if filled_intersections[y, x] == True:
                 self.canvas.create_oval(
                     x * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
                     y * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
                     x * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
                     y * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
-                    fill = "white" if self.board_state.iloc[y, x] == 0 else "black",
+                    fill = "white" if self.board_state[y, x] == 1 else "black",
                     outline = "",
                     width = self.cfg.pawn_radius,
                 )
         self.canvas.pack()
-
-    def on_canvas_click(self, event: tkinter.Event):
-        intersection_x = _pix_to_board_space(event.x, self.cfg)
-        intersection_y = _pix_to_board_space(event.y, self.cfg)
-        self.board_state.iloc[intersection_y,  intersection_x] = self.current_player
-        self.draw_board_on_canvas()
-        self.current_player = 1 - self.current_player
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
@@ -85,10 +90,11 @@ def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     clamped = min(max(rounded, 0), cfg.n_intersections - 1)
     return clamped
 
-def _create_empty_board_state(n_intersections: int) -> pd.DataFrame:
-    return pd.DataFrame(
-        data=[[None] * n_intersections for _ in range(n_intersections)],
-        dtype="Int8",
+def _create_empty_board_state(n_intersections: int) -> torch.Tensor:
+    return torch.zeros(
+        n_intersections, n_intersections,
+        device=DEVICE,
+        dtype=torch.uint8,
     )
 
 
