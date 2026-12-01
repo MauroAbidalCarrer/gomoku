@@ -1,15 +1,7 @@
-# /// script
-# requires-python = ">=3.12"
-# dependencies = [
-# "numpy",
-#  "pandas"
-# ]
-# ///
 import tkinter
 from typing import Literal
 from itertools import product
 
-import numpy as np
 import pandas as pd
 
 
@@ -41,18 +33,17 @@ class GomokuGame:
         self.canvas.create_rectangle(0, 0, PX_CANVAS_SIZE, PX_CANVAS_SIZE, width = 10)
         for i in range(N_INTERSECTIONS):
             intersection_offset = CELL_SIZE + i * CELL_SIZE
-            # Vertical line
+            # Vertical lines
             self.canvas.create_line(
                 0, intersection_offset,
                 PX_CANVAS_SIZE, intersection_offset,
             )
-            # Horizontal line
+            # Horizontal lines
             self.canvas.create_line(
                 intersection_offset, 0,
                 intersection_offset, PX_CANVAS_SIZE,
             )
         filled_intersections = self.board_state.notna()
-        print(filled_intersections)
         for x, y in product(range(N_INTERSECTIONS), range(N_INTERSECTIONS)):
             if filled_intersections.iloc[y, x] == True:
                 print("pawn at", x, y)
@@ -70,8 +61,6 @@ class GomokuGame:
     def on_canvas_click(self, event: tkinter.Event):
         intersection_x = _pix_to_board_space(event.x)
         intersection_y = _pix_to_board_space(event.y)
-        print("clicked on pix", event.x, event.y)
-        print("clicked on cell", intersection_x, intersection_y)
         self.board_state.iloc[intersection_y,  intersection_x] = self.current_player
         self.draw_board_on_canvas()
         self.current_player = 1 - self.current_player
