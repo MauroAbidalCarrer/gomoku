@@ -6,18 +6,12 @@ from dataclasses import dataclass
 import pandas as pd
 
 
-
-# N_INTERSECTIONS = 19
-# PX_CANVAS_SIZE = 800
-# CELL_SIZE = PX_CANVAS_SIZE / (N_INTERSECTIONS + 1)
-# PAWN_RADIUS = (CELL_SIZE * 0.75) / 2 
-
 @dataclass
 class GomokuGameConfig:
     n_intersections = 19
     px_canvas_size  = 800
     pawn_radius_ratio = 0.75
-    
+
     def __post_init__(self):
         self.cell_size = self.px_canvas_size / (self.n_intersections + 1)    
         self.pawn_radius = (self.cell_size * self.pawn_radius_ratio) / 2
@@ -70,7 +64,7 @@ class GomokuGame:
                     y * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
                     x * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
                     y * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
-                    fill = "red",
+                    fill = "white" if self.board_state.iloc[y, x] == 0 else "black",
                     outline = "",
                     width = self.cfg.pawn_radius,
                 )
