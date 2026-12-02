@@ -16,6 +16,7 @@ DIRS = {
     "anti_diagonal":  (1, -1),
 }
 
+
 @dataclass
 class GomokuGameConfig:
     n_intersections = 19
@@ -30,6 +31,10 @@ class GomokuGameConfig:
 class GomokuGame:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
+        self.winning_locations = {}
+        self.current_player: Literal[1, 2] = 1
+        self.winning_player = 0
+        
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.root = tkinter.Tk()
         self.root.title("gomoku")
@@ -37,9 +42,6 @@ class GomokuGame:
         board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
         board_frame.pack(padx=10, pady=10)
         self.create_game_canvas(board_frame)
-        self.current_player: Literal[1, 2] = 1
-        self.winnig_locations = {}
-        self.winning_player = 0
         
     def start_game_loop(self):
         self.root.mainloop()
@@ -53,16 +55,20 @@ class GomokuGame:
         intersection_x = _pix_to_board_space(event.x, self.cfg)
         intersection_y = _pix_to_board_space(event.y, self.cfg)
         self.board_state[intersection_y,  intersection_x] = self.current_player
-        self.draw_board_on_canvas()
         self.current_player = 2 if self.current_player == 1 else 1
-        self.update_winning_vars(1)
-        self.update_winning_vars(2)
+        self.uppdate_winnning_vars()
         if self.winning_player != 0:
-            print("Player", self.winning_player,  "won!")
-            print("winning locations:", self.winnig_locations, sep="\n")
+            print("=============================Player", self.winning_player,  "won!")
+        self.draw_board_on_canvas()
 
     def draw_board_on_canvas(self):
         self.canvas.delete("all")
+        self.draw_board_grid()
+        self.draw_pawns()
+        self.draw_winning_strikes()
+        self.canvas.pack()
+    
+    def draw_board_grid(self):
         self.canvas.create_rectangle(
             0, 0,
             self.cfg.px_canvas_size, self.cfg.px_canvas_size,
@@ -80,6 +86,8 @@ class GomokuGame:
                 intersection_offset, 0,
                 intersection_offset, self.cfg.px_canvas_size,
             )
+    
+    def draw_pawns(self):
         filled_intersections = self.board_state != 0
         n_inters_range = range(self.cfg.n_intersections)
         for x, y in product(n_inters_range, n_inters_range):
@@ -93,13 +101,30 @@ class GomokuGame:
                     outline = "",
                     width = self.cfg.pawn_radius,
                 )
-        self.canvas.pack()
 
-    def update_winning_vars(self, player: int):
+    def draw_winning_strikes(self):
+        for direction, locations in self.winning_locations.items():
+            dir_vector = (
+                DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
+                DIRS[direction][1] * (self.cfg.min_pawns_in_a_row_to_win - 1),
+            )
+            for location in locations:
+                start_x = (location[1] + 1) * self.cfg.cell_size
+                start_y = (location[0] + 1) * self.cfg.cell_size
+                end_x = (dir_vector[0] + (location[1] + 1)) * self.cfg.cell_size
+                end_y = (dir_vector[1] + (location[0] + 1)) * self.cfg.cell_size
+                self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
+
+    def uppdate_winnning_vars(self):
+        self.winning_locations = {}
+        self.update_winning_vars_for_single_player(1)
+        self.update_winning_vars_for_single_player(2)
+
+    def update_winning_vars_for_single_player(self, player: int):
         n = self.cfg.min_pawns_in_a_row_to_win
-        board = self.board_state.numpy()
-        horizontal = sliding_window_view(board, n, axis=1)                  # [columns, window, n]
-        vertical = sliding_window_view(board, n, axis=0)                    # [window, rows, n, n]
+        board = self.board_state.numpy()                                    # [rows, columns]
+        horizontal = sliding_window_view(board, n, axis=1)                  # [rows, window, n]
+        vertical = sliding_window_view(board, n, axis=0)                    # [window, columns, n, n]
         windows = sliding_window_view(board, (n, n))                        # [n_windows, n_windows, n, n]
         diagonal = np.diagonal(windows, axis1=-2, axis2=-1)                 # [n_windows, n_windows, n]
         anti_diagonal = np.diagonal(windows[..., ::-1], axis1=-2, axis2=-1) # [n_windows, n_windows, n]
@@ -112,8 +137,9 @@ class GomokuGame:
         player_won = any(map(lambda x: np.any(x), winning_strikes.values()))
         if player_won:
             self.winning_player = player
-        winning_locations = {k: np.argwhere(v) for k, v in winning_strikes.items()}
-        self.winnig_locations |= winning_locations
+        for k, v in winning_strikes.items():
+            # np.argwhere does not work for the anti-diagonal bc it's taking the position of two different pawns.
+            self.winning_locations[k] = self.winning_locations.get(k, []) + np.argwhere(v).tolist()
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
