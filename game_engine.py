@@ -8,7 +8,9 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 
+# The device that should be used to perform pyTorch operations.
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+# Directions in which to draw the winning strikes lines.
 DIRS = {
     "horizontal":  (1, 0),
     "vertical":  (0, 1),
@@ -31,6 +33,9 @@ class GomokuGameConfig:
 class GomokuGame:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
+        # Holds the starting position of any winning strike.
+        # Keys: direction of the strike: "horizontal", "anti_diagonal", ect..
+        # Values: list of positions (which them self are lists of two elements (y and x)).
         self.winning_locations = {}
         self.current_player: Literal[1, 2] = 1
         self.winning_player = 0
@@ -38,11 +43,12 @@ class GomokuGame:
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.root = tkinter.Tk()
         self.root.title("gomoku")
-        self.root.config(bg="white")
+        self.root.config(bg="white") # Set background color to white.
+        # Tkinter frame to contain the game canvas and leave room for other GUI elements such as scores.
         board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
         board_frame.pack(padx=10, pady=10)
         self.create_game_canvas(board_frame)
-        
+
     def start_game_loop(self):
         self.root.mainloop()
 
@@ -62,6 +68,10 @@ class GomokuGame:
         self.draw_board_on_canvas()
 
     def draw_board_on_canvas(self):
+        """
+        Fully redraws the canvas from scratch.
+        Can be called at any time without relying on existing canvas elements.
+        """
         self.canvas.delete("all")
         self.draw_board_grid()
         self.draw_pawns()
@@ -86,7 +96,7 @@ class GomokuGame:
                 intersection_offset, 0,
                 intersection_offset, self.cfg.px_canvas_size,
             )
-    
+
     def draw_pawns(self):
         filled_intersections = self.board_state != 0
         n_inters_range = range(self.cfg.n_intersections)
@@ -118,11 +128,23 @@ class GomokuGame:
                 self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
     def uppdate_winnning_vars(self):
+        """
+        Recalculates winning variables from scratch.
+        Resets their previous values before determining the current values.
+        """
         self.winning_locations = {}
+        self.winning_player = 0
         self.update_winning_vars_for_single_player(1)
         self.update_winning_vars_for_single_player(2)
 
     def update_winning_vars_for_single_player(self, player: int):
+        """
+        Appends any winning locations to self.winning_locations of the selected player.  
+        Updates self.winning_player if the player won.
+        Checks for wins and locations in a vectorized manner.
+        Args:
+            player (int): index of the player to check for winning locations.         
+        """
         n = self.cfg.min_pawns_in_a_row_to_win
         board = self.board_state.numpy()                                    # [rows, columns]
         horizontal = sliding_window_view(board, n, axis=1)                  # [rows, window, n]
@@ -140,11 +162,11 @@ class GomokuGame:
         if player_won:
             self.winning_player = player
         for k, v in winning_strikes.items():
-            # np.argwhere does not work for the anti-diagonal bc it's taking the position of two different pawns.
             self.winning_locations[k] = self.winning_locations.get(k, []) + np.argwhere(v).tolist()
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
+    """Returns the closest index in the board grid along an axis."""
     offset  = x - cfg.cell_size
     scaled  = offset / cfg.cell_size
     rounded = int(round(scaled))
@@ -152,6 +174,10 @@ def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     return clamped
 
 def _create_empty_board_state(n_intersections: int) -> torch.Tensor:
+    """
+    Generates an empty representation of the game board state as a zeroed matrix.
+    Note that the x and y must be used  in reverse: state[y, x] instead of [x, y].
+    """
     return torch.zeros(
         n_intersections, n_intersections,
         device=DEVICE,
