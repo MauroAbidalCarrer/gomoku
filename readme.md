@@ -4,6 +4,7 @@
 ## Installation
 ``
 git clone https://github.com/MauroAbidalCarrer/gomoku.git
+cd gomoku
 make
 ``
 
