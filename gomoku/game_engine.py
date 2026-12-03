@@ -7,28 +7,9 @@ import torch
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from constants import DEVICE, WIN_STRIKE_DIRS
+from config_classes import GomokuGameConfig
 
-# The device that should be used to perform pyTorch operations.
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-# Directions in which to draw the winning strikes lines.
-DIRS = {
-    "horizontal":  (1, 0),
-    "vertical":  (0, 1),
-    "diagonal":  (1, 1),
-    "anti_diagonal":  (1, -1),
-}
-
-
-@dataclass
-class GomokuGameConfig:
-    n_intersections = 19
-    px_canvas_size  = 800
-    pawn_radius_ratio = 0.5
-    min_pawns_in_a_row_to_win = 5
-
-    def __post_init__(self):
-        self.cell_size = self.px_canvas_size / (self.n_intersections + 1)    
-        self.pawn_radius = (self.cell_size * self.pawn_radius_ratio) / 2
 
 class GomokuGame:
     def __init__(self, cfg: GomokuGameConfig):
@@ -115,8 +96,8 @@ class GomokuGame:
     def draw_winning_strikes(self):
         for direction, locations in self.winning_locations.items():
             dir_vector = (
-                DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
-                DIRS[direction][1] * (self.cfg.min_pawns_in_a_row_to_win - 1),
+                WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
+                WIN_STRIKE_DIRS[direction][1] * (self.cfg.min_pawns_in_a_row_to_win - 1),
             )
             for location in locations:
                 if direction == "anti_diagonal":
