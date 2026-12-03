@@ -109,6 +109,8 @@ class GomokuGame:
                 DIRS[direction][1] * (self.cfg.min_pawns_in_a_row_to_win - 1),
             )
             for location in locations:
+                if direction == "anti_diagonal":
+                    location[0] += self.cfg.min_pawns_in_a_row_to_win - 1
                 start_x = (location[1] + 1) * self.cfg.cell_size
                 start_y = (location[0] + 1) * self.cfg.cell_size
                 end_x = (dir_vector[0] + (location[1] + 1)) * self.cfg.cell_size
