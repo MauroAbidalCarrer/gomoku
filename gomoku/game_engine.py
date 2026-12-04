@@ -1,11 +1,8 @@
 import tkinter
 from typing import Literal
 from itertools import product
-from dataclasses import dataclass
 
 import torch
-import numpy as np
-from numpy.lib.stride_tricks import sliding_window_view
 
 from constants import DEVICE, WIN_STRIKE_DIRS
 from config_classes import GomokuGameConfig
@@ -179,6 +176,7 @@ class GomokuGame:
                 )
 
     def draw_winning_strikes(self):
+        print(self.winning_locations)
         for direction, locations in self.winning_locations.items():
             dir_vector = (
                 WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
@@ -216,23 +214,22 @@ class GomokuGame:
             player (int): index of the player to check for winning locations.         
         """
         n = self.cfg.min_pawns_in_a_row_to_win
-        board = self.board_state.numpy()                                    # [rows, columns]
-        horizontal = sliding_window_view(board, n, axis=1)                  # [rows, window, n]
-        vertical = sliding_window_view(board, n, axis=0)                    # [window, columns, n, n]
-        windows = sliding_window_view(board, (n, n))                        # [n_windows, n_windows, n, n]
-        diagonal = np.diagonal(windows, axis1=-2, axis2=-1)                 # [n_windows, n_windows, n]
-        anti_diagonal = np.diagonal(windows[..., ::-1], axis1=-2, axis2=-1) # [n_windows, n_windows, n]
+        horizontal = self.board_state.unfold(1, n, 1)                       # [rows, window, n]
+        vertical = self.board_state.unfold(0, n, 1)                         # [window, columns, n, n]
+        windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
+        diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
+        anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
         winning_strikes = {
-            "horizontal": np.all(horizontal == player, axis=-1),
-            "vertical": np.all(vertical == player, axis=-1),
-            "diagonal": np.all(diagonal == player, axis=-1),
-            "anti_diagonal": np.all(anti_diagonal == player, axis=-1),
+            "horizontal": torch.all(horizontal == player, axis=-1),
+            "vertical": torch.all(vertical == player, axis=-1),
+            "diagonal": torch.all(diagonal == player, axis=-1),
+            "anti_diagonal": torch.all(anti_diagonal == player, axis=-1),
         }
-        player_won = any(map(lambda x: np.any(x), winning_strikes.values()))
+        player_won = any(map(lambda x: torch.any(x), winning_strikes.values()))
         if player_won:
             self.winning_player = player
         for k, v in winning_strikes.items():
-            self.winning_locations[k] = self.winning_locations.get(k, []) + np.argwhere(v).tolist()
+            self.winning_locations[k] = self.winning_locations.get(k, []) + torch.argwhere(v).tolist()
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:

@@ -4,6 +4,7 @@
 ## Installation
 ``
 git clone https://github.com/MauroAbidalCarrer/gomoku.git
+cd gomoku
 make
 ``
 
@@ -23,3 +24,6 @@ To test the game engine with your friend, simply run `uv run python gomoku/game_
 └── uv.lock                 <- Keeps track of the pacakges, don't touch it by hand.
 ```
 The project packages are managed by uv aka the best python package manager.
+
+## Ressources
+[Notion](https://app.notion.com/p/GOMOKU-Project-Documentation-42274ba457518025a5d3cbf0eaf127d6)
