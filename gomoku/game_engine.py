@@ -24,6 +24,10 @@ class GomokuGame:
             1: 0,
             2: 0
         }
+        self.open_three = {
+            1: 0,
+            2: 0
+        }
         
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.root = tkinter.Tk()
@@ -53,51 +57,63 @@ class GomokuGame:
         self.intersection_y = _pix_to_board_space(event.y, self.cfg)
         if self.board_state[self.intersection_y,  self.intersection_x] == 0:
             self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
-        self.check_double_three_rule()
-        self.uppdate_winnning_vars()
-        # self.capture_rule()
+
+        # self.check_double_three_rule()
+        self.forbidden_or_not()
+        self.capture_rule()
         if self.winning_player != 0:
             print("=============================Player", self.winning_player,  "won!")
         else :
             self.current_player = 2 if self.current_player == 1 else 1
+        self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
 
 #####################
+    def forbidden_or_not(self):
+        if self.check_double_three_rule():
+            print("FORBIDDEN MOVE!")
+            self.board_state[self.intersection_y, self.intersection_x] = 0
+            # self.draw_board_on_canvas()
+            return
+
     def check_double_three_rule(self):
         self.check_for_open_three()
-        # self.count_open_three()
+        if self.open_three[self.current_player] >= 2:
+            print("FORBIDDEN! Double three detected!")
+            return True
+        return False
     
     def check_for_open_three(self):
         print("open three !")
-        board = self.board_state.numpy()
-        # print("TO KNOW : ", self.intersection_x, "|", self.intersection_y)
-        self.opponent = 1 if self.current_player == 2 else 2
+        board = self.board_state
+        rows, cols = board.shape
+        self.count = 0
         for direction_x, direction_y in self.directions:
-            # print("Direction:", direction_x, direction_y)
-            rows, cols = board.shape
-            player_on_positions = []
-            for i in range(-2, 3):
-                y = self.intersection_y + i * direction_y
-                x = self.intersection_x + i * direction_x
-                if not (0 <= y < rows and 0 <= x < cols):
-                    break
-                player_on_positions.append(board[y, x])
-                print(f"Position ({y}, {x}) = {board[y, x]}")
-            if (
-                len(player_on_positions) == 5
-                and player_on_positions[0] == 0
-                and player_on_positions[1] == self.current_player
-                and player_on_positions[2] == self.current_player
-                and player_on_positions[3] == self.current_player
-                and player_on_positions[4] == 0
-            ):
-                    # self.captures[self.current_player] += 1
-                    # self.check_capture_win()
-                print(self.current_player, "oooooooooooooopen threee ------------------------")
-    # def count_open_three(self):
+            for start in range(-4, 1):
+                player_on_positions = []
+                for i in range(5):
+                    offset = start + i
+                    y = self.intersection_y + offset * direction_y
+                    x = self.intersection_x + offset * direction_x
+                    if not (0 <= y < rows and 0 <= x < cols):
+                        break
+                    player_on_positions.append(board[y, x].item())
+
+                if (
+                    len(player_on_positions) == 5
+                    and player_on_positions == [
+                        0,
+                        self.current_player,
+                        self.current_player,
+                        self.current_player,
+                        0
+                    ]
+                ):
+                    print("OPEN THREE detected!")
+                    self.open_three[self.current_player] += 1
 
     def capture_rule(self):
-        board = self.board_state.numpy()
+        board = self.board_state
         # print("TO KNOW : ", self.intersection_x, "|", self.intersection_y)
         self.opponent = 1 if self.current_player == 2 else 2
         for direction_x, direction_y in self.directions:
@@ -198,10 +214,10 @@ class GomokuGame:
         """
         self.winning_locations = {}
         self.winning_player = 0
-        self.captures = {
-            1: 0,
-            2: 0
-        }
+        # self.captures = {
+        #     1: 0,
+        #     2: 0
+        # }
         self.update_winning_vars_for_single_player(1)
         self.update_winning_vars_for_single_player(2)
 
@@ -256,3 +272,9 @@ if __name__ == "__main__":
     dflt_cfg = GomokuGameConfig()
     game = GomokuGame(dflt_cfg)
     game.start_game_loop()
+
+
+
+
+
+
