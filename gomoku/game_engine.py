@@ -192,7 +192,6 @@ class GomokuGame:
                 )
 
     def draw_winning_strikes(self):
-        print(self.winning_locations)
         for direction, locations in self.winning_locations.items():
             dir_vector = (
                 WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
