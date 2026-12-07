@@ -59,13 +59,6 @@ class GomokuGame:
 
         # Create the board
         self.create_game_canvas(board_frame)
-        # Redundant bc there is WIN_STRIKE_DIRS
-        self.directions = [
-            (0, 1),   # Horizontal
-            (1, 0),   # Vertical
-            (1, 1),   # Diagonal
-            (1, -1),  # Anti-diagonal
-        ]
     
     @property
     def opponent(self) -> int:
@@ -82,7 +75,6 @@ class GomokuGame:
             fg="#FFFFFF"
         )
 
-    # Use pass player index as param and use dicts instead of named vars, do not add every object as an attribute if it's not going to be reused. 
     def create_player_info(
             self,
             player: int,
@@ -145,7 +137,6 @@ class GomokuGame:
         self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
 
-#####################
     # Might want to disolve that function into "on_canvas_click"
     def forbidden_or_not(self):
         if self.check_double_three_rule():
@@ -160,12 +151,11 @@ class GomokuGame:
             return True
         return False
     
-    # Might want to make an underlying function "detect pattern" to detect winning strikes, oepn three and captures
     def check_for_open_three(self):
         board = self.board_state
         rows, cols = board.shape
         self.count = 0
-        for direction_x, direction_y in self.directions:
+        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
             for start in range(-4, 1):
                 player_on_positions = []
                 for i in range(5):
@@ -189,10 +179,9 @@ class GomokuGame:
                     print("OPEN THREE detected!")
                     self.open_three[self.current_player] += 1
 
-    # Might want to make an underlying function "detect pattern" to detect winning strikes, oepn three and captures
     def capture_rule(self):
         board = self.board_state
-        for direction_x, direction_y in self.directions:
+        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
             rows, cols = board.shape
             for sign in (-1, 1):
                 player_on_positions = []
@@ -220,7 +209,6 @@ class GomokuGame:
         if self.captures[self.current_player] >= 5:
             self.winning_player = self.current_player
 
-#####################
     def draw_board_on_canvas(self):
         """
         Fully redraws the canvas from scratch.
@@ -305,39 +293,39 @@ class GomokuGame:
         Args:
             player (int): index of the player to check for winning locations.         
         """
-        player_won, winning_locations = self.detect_pattern(WIN_STRIKE_PATTERNS[player])
+        player_won, winning_locations = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[player])
         if player_won:
             self.winning_player = player
         for dir in WIN_STRIKE_DIRS.keys():
             if len(winning_locations[dir]) != 0:
                 self.winning_locations[dir] = self.winning_locations.get(dir, []) + winning_locations[dir]
 
-    def detect_pattern(self, pattern: torch.Tensor) -> tuple[bool, dict[str, torch.Tensor]]:
-        """Look for a pattern and return its occurences locations.
+def _detect_pattern(board_state: torch.Tensor, pattern: torch.Tensor) -> tuple[bool, dict[str, torch.Tensor]]:
+    """Look for a pattern and return its occurences locations.
 
-        Args:
-            pattern (torch.Tensor): pattern to detect, e.g: for a capture of player1's pawns: [2, 1, 1, 2]
+    Args:
+        pattern (torch.Tensor): pattern to detect, e.g: for a capture of player1's pawns: [2, 1, 1, 2]
 
-        Returns:
-            tuple[bool, dict[str, torch.Tensor]]: pattern_found_flag, dict w/ directions keys and start of pattern values.
-        """
-        n = len(pattern)
-        horizontal = self.board_state.unfold(1, n, 1)                       # [rows, window, n]
-        vertical = self.board_state.unfold(0, n, 1)                         # [window, columns, n, n]
-        windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
-        diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
-        anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
-        pattern_occurences = {
-            "horizontal": torch.all(horizontal == pattern, axis=-1),
-            "vertical": torch.all(vertical == pattern, axis=-1),
-            "diagonal": torch.all(diagonal == pattern, axis=-1),
-            "anti_diagonal": torch.all(anti_diagonal == pattern, axis=-1),
-        }
-        pattern_found = any(map(lambda x: torch.any(x), pattern_occurences.values()))
-        pattern_locations: dict[str, list[list]] = {}
-        for k, v in pattern_occurences.items():
-            pattern_locations[k] = pattern_locations.get(k, []) + torch.argwhere(v).tolist()
-        return pattern_found, pattern_locations
+    Returns:
+        tuple[bool, dict[str, torch.Tensor]]: pattern_found_flag, dict w/ directions keys and start of pattern values.
+    """
+    n = len(pattern)
+    horizontal = board_state.unfold(1, n, 1)                       # [rows, window, n]
+    vertical = board_state.unfold(0, n, 1)                         # [window, columns, n, n]
+    windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
+    diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
+    anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
+    pattern_occurences = {
+        "horizontal": torch.all(horizontal == pattern, axis=-1),
+        "vertical": torch.all(vertical == pattern, axis=-1),
+        "diagonal": torch.all(diagonal == pattern, axis=-1),
+        "anti_diagonal": torch.all(anti_diagonal == pattern, axis=-1),
+    }
+    pattern_found = any(map(lambda x: torch.any(x), pattern_occurences.values()))
+    pattern_locations: dict[str, list[list]] = {}
+    for k, v in pattern_occurences.items():
+        pattern_locations[k] = pattern_locations.get(k, []) + torch.argwhere(v).tolist()
+    return pattern_found, pattern_locations
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
