@@ -65,7 +65,6 @@ class GomokuGame:
         return 1 if self.current_player == 2 else 2
 
     def update_turn_display(self):
-        print(self.current_player, self.opponent)
         self.turn_labels[self.current_player].config(
             text="YOUR TURN!",
             fg="#FFD166"
@@ -121,11 +120,19 @@ class GomokuGame:
     def on_canvas_click(self, event: tkinter.Event):
         self.intersection_x = _pix_to_board_space(event.x, self.cfg)
         self.intersection_y = _pix_to_board_space(event.y, self.cfg)
-        if self.board_state[self.intersection_y,  self.intersection_x] == 0:
-            self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
+        if self.board_state[self.intersection_y,  self.intersection_x] != 0:
+            print("Forbiden move: can't replace an exisiting pawn!")
+            return
+        
+        self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
+        self.check_for_open_three()
+        if self.open_three[self.current_player] >= 2:
+            print("Forbiden move: This move would make a second double three!")
+            self.board_state[self.intersection_y, self.intersection_x] = 0
+            self.open_three[self.current_player] -= 1
+            return
 
-        # self.check_double_three_rule()
-        self.forbidden_or_not()
+        # self.forbidden_or_not()
         self.capture_rule()
         self.update_player_info()
         if self.winning_player != 0:
@@ -133,23 +140,9 @@ class GomokuGame:
         else :
             self.current_player = 2 if self.current_player == 1 else 1
             self.update_turn_display()
-        
+
         self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
-
-    # Might want to disolve that function into "on_canvas_click"
-    def forbidden_or_not(self):
-        if self.check_double_three_rule():
-            print("FORBIDDEN MOVE!")
-            self.board_state[self.intersection_y, self.intersection_x] = 0
-            return
-
-    def check_double_three_rule(self):
-        self.check_for_open_three()
-        if self.open_three[self.current_player] >= 2:
-            print("FORBIDDEN! Double three detected!")
-            return True
-        return False
     
     def check_for_open_three(self):
         board = self.board_state
@@ -255,7 +248,6 @@ class GomokuGame:
                 )
 
     def draw_winning_strikes(self):
-        print(self.winning_locations)
         for direction, locations in self.winning_locations.items():
             dir_vector = (
                 WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
