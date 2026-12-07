@@ -4,8 +4,9 @@ from itertools import product
 
 import torch
 
-from constants import DEVICE, WIN_STRIKE_DIRS
+# remove min pawns to win from cfg
 from config_classes import GomokuGameConfig
+from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS
 
 
 class GomokuGame:
@@ -19,7 +20,6 @@ class GomokuGame:
         self.winning_player = 0
         self.intersection_x = 0
         self.intersection_y = 0
-        self.opponent = 0
         self.captures = {
             1: 0,
             2: 0
@@ -38,101 +38,77 @@ class GomokuGame:
         main_frame = tkinter.Frame(self.root, bg="#eeeeee")
         main_frame.pack(padx=1, pady=1)
         #separate board frame from the game info frame
-        # White player
-        self.white_frame = tkinter.Frame(
-            main_frame, width=350, height=800, bg="#000000"
+        self.players_captures: dict[int, tkinter.Label] = {}
+        self.turn_labels: dict[int, tkinter.Label] = {}
+        self.create_player_info(
+            self.current_player,
+            main_frame,
+            color="#FFD166",
+            side="right",
         )
-        self.white_frame.pack(side=tkinter.LEFT, padx=1, fill=tkinter.Y)
-        self.white_frame.pack_propagate(False)
+        self.create_player_info(
+            self.opponent,
+            main_frame,
+            color="#FFFFFF",
+            side="left",
+        )
 
         # Game board
         board_frame = tkinter.Frame(main_frame, bg="#000000")
         board_frame.pack(side=tkinter.LEFT, padx=1)
 
-        # Black player
-        self.black_frame = tkinter.Frame(
-            main_frame, width=350, height=800, bg="#000000"
-        )
-        self.black_frame.pack(side=tkinter.LEFT, padx=1, fill=tkinter.Y)
-        self.black_frame.pack_propagate(False)
-
-
-        # board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
-        # board_frame.pack(padx=10, pady=10)
-
         # Create the board
         self.create_game_canvas(board_frame)
-        self.create_player_info()
-        self.directions = [
-            (0, 1),   # Horizontal
-            (1, 0),   # Vertical
-            (1, 1),   # Diagonal
-            (1, -1),  # Anti-diagonal
-        ]
+    
+    @property
+    def opponent(self) -> int:
+        return 1 if self.current_player == 2 else 2
 
     def update_turn_display(self):
-        if self.current_player == 1:
-            self.white_turn_label.config(
-                text="YOUR TURN!",
-                fg="#FFD166"
-            )
-            self.black_turn_label.config(
-                text="BLACK PLAYER",
-                fg="#FFFFFF"
-            )
-        else:
-            self.black_turn_label.config(
-                text="YOUR TURN!",
-                fg="#FFD166"
-            )
-            self.white_turn_label.config(
-                text="WHITE PLAYER",
-                fg="#FFFFFF"
-            )
+        print(self.current_player, self.opponent)
+        self.turn_labels[self.current_player].config(
+            text="YOUR TURN!",
+            fg="#FFD166"
+        )
+        self.turn_labels[self.opponent].config(
+            text=f"{PLAYERS_NAMES[self.opponent]} PLAYER",
+            fg="#FFFFFF"
+        )
 
-    def create_player_info(self):
-        self.white_turn_label = tkinter.Label(
-            self.white_frame,
-            text="WHITE PLAYER",
+    def create_player_info(
+            self,
+            player: int,
+            main_frame: tkinter.Frame,
+            color: str,
+            side: Literal["left", "right"],
+        ):
+        frame = tkinter.Frame(
+            main_frame, width=350, height=800, bg="#000000"
+        )
+        frame.pack(side=side, padx=1, fill=tkinter.Y)
+        frame.pack_propagate(False)
+
+        self.turn_labels[player] = tkinter.Label(
+            frame,
+            text=f"{PLAYERS_NAMES[player]} PLAYER",
             font=("Arial", 30, "bold"),
-            fg="#FFD166" if self.current_player == 1 else "#FFFFFF",
+            fg=color,
             bg="#252525"
         )
-        self.white_turn_label.pack(pady=25)
+        self.turn_labels[player].pack(pady=25)
 
-        self.white_captures = tkinter.Label(
-            self.white_frame,
+        self.players_captures[player] = tkinter.Label(
+            frame,
             text=f"Captures: {self.captures[1]} / 5",
             font=("Arial", 25),
             fg="#E0E0E0",
             bg="#252525"
         )
-        self.white_captures.pack(pady=10)
-        self.black_turn_label = tkinter.Label(
-            self.black_frame,
-            text="BLACK PLAYER",
-            font=("Arial", 30, "bold"),
-            fg="#FFD166" if self.current_player == 2 else "#FFFFFF",
-            bg="#252525"
-        )
-        self.black_turn_label.pack(pady=25)
-
-        self.black_captures = tkinter.Label(
-            self.black_frame,
-            text=f"Captures: {self.captures[2]} / 5",
-            font=("Arial", 25),
-            fg="#E0E0E0",
-            bg="#252525"
-        )
-        self.black_captures.pack(pady=10)
+        self.players_captures[player].pack(pady=10)
 
     def update_player_info(self):
-        self.white_captures.config(
-            text=f"Captures: {self.captures[1]} / 5"
-        )
-        self.black_captures.config(
-            text=f"Captures: {self.captures[2]} / 5"
-        )
+        self.players_captures[1].config(text=f"Captures: {self.captures[1]} / 5")
+        self.players_captures[2].config(text=f"Captures: {self.captures[2]} / 5")
 
     def start_game_loop(self):
         self.root.mainloop()
@@ -161,7 +137,7 @@ class GomokuGame:
         self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
 
-#####################
+    # Might want to disolve that function into "on_canvas_click"
     def forbidden_or_not(self):
         if self.check_double_three_rule():
             print("FORBIDDEN MOVE!")
@@ -179,7 +155,7 @@ class GomokuGame:
         board = self.board_state
         rows, cols = board.shape
         self.count = 0
-        for direction_x, direction_y in self.directions:
+        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
             for start in range(-4, 1):
                 player_on_positions = []
                 for i in range(5):
@@ -205,10 +181,7 @@ class GomokuGame:
 
     def capture_rule(self):
         board = self.board_state
-        # print("TO KNOW : ", self.intersection_x, "|", self.intersection_y)
-        self.opponent = 1 if self.current_player == 2 else 2
-        for direction_x, direction_y in self.directions:
-            # print("Direction:", direction_x, direction_y)
+        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
             rows, cols = board.shape
             for sign in (-1, 1):
                 player_on_positions = []
@@ -218,7 +191,6 @@ class GomokuGame:
                     if not (0 <= y < rows and 0 <= x < cols):
                         break
                     player_on_positions.append(board[y, x])
-                    # print(f"Position ({y}, {x}) = {board[y, x]}")
                 if (
                     len(player_on_positions) == 4
                     and player_on_positions[0] == self.current_player
@@ -230,13 +202,13 @@ class GomokuGame:
                     self.check_capture_win()
                     print("++++++++++++++++++++++++++++++++++Capture detected!  |", self.current_player, "| capture |", self.opponent, "| Stones")
     
+    # Might want to call this in update_winning_vars instead 
     def check_capture_win(self):
         print("----> ", self.captures)
         print("----> ", self.captures[self.current_player])
         if self.captures[self.current_player] >= 5:
             self.winning_player = self.current_player
 
-#####################
     def draw_board_on_canvas(self):
         """
         Fully redraws the canvas from scratch.
@@ -305,6 +277,7 @@ class GomokuGame:
         """
         self.winning_locations = {}
         self.winning_player = 0
+        # Remove that comment
         # self.captures = {
         #     1: 0,
         #     2: 0
@@ -320,23 +293,39 @@ class GomokuGame:
         Args:
             player (int): index of the player to check for winning locations.         
         """
-        n = self.cfg.min_pawns_in_a_row_to_win
-        horizontal = self.board_state.unfold(1, n, 1)                       # [rows, window, n]
-        vertical = self.board_state.unfold(0, n, 1)                         # [window, columns, n, n]
-        windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
-        diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
-        anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
-        winning_strikes = {
-            "horizontal": torch.all(horizontal == player, axis=-1),
-            "vertical": torch.all(vertical == player, axis=-1),
-            "diagonal": torch.all(diagonal == player, axis=-1),
-            "anti_diagonal": torch.all(anti_diagonal == player, axis=-1),
-        }
-        player_won = any(map(lambda x: torch.any(x), winning_strikes.values()))
+        player_won, winning_locations = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[player])
         if player_won:
             self.winning_player = player
-        for k, v in winning_strikes.items():
-            self.winning_locations[k] = self.winning_locations.get(k, []) + torch.argwhere(v).tolist()
+        for dir in WIN_STRIKE_DIRS.keys():
+            if len(winning_locations[dir]) != 0:
+                self.winning_locations[dir] = self.winning_locations.get(dir, []) + winning_locations[dir]
+
+def _detect_pattern(board_state: torch.Tensor, pattern: torch.Tensor) -> tuple[bool, dict[str, torch.Tensor]]:
+    """Look for a pattern and return its occurences locations.
+
+    Args:
+        pattern (torch.Tensor): pattern to detect, e.g: for a capture of player1's pawns: [2, 1, 1, 2]
+
+    Returns:
+        tuple[bool, dict[str, torch.Tensor]]: pattern_found_flag, dict w/ directions keys and start of pattern values.
+    """
+    n = len(pattern)
+    horizontal = board_state.unfold(1, n, 1)                       # [rows, window, n]
+    vertical = board_state.unfold(0, n, 1)                         # [window, columns, n, n]
+    windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
+    diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
+    anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
+    pattern_occurences = {
+        "horizontal": torch.all(horizontal == pattern, axis=-1),
+        "vertical": torch.all(vertical == pattern, axis=-1),
+        "diagonal": torch.all(diagonal == pattern, axis=-1),
+        "anti_diagonal": torch.all(anti_diagonal == pattern, axis=-1),
+    }
+    pattern_found = any(map(lambda x: torch.any(x), pattern_occurences.values()))
+    pattern_locations: dict[str, list[list]] = {}
+    for k, v in pattern_occurences.items():
+        pattern_locations[k] = pattern_locations.get(k, []) + torch.argwhere(v).tolist()
+    return pattern_found, pattern_locations
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
@@ -363,9 +352,4 @@ if __name__ == "__main__":
     dflt_cfg = GomokuGameConfig()
     game = GomokuGame(dflt_cfg)
     game.start_game_loop()
-
-
-
-
-
 
