@@ -166,7 +166,6 @@ class GomokuGame:
         if self.check_double_three_rule():
             print("FORBIDDEN MOVE!")
             self.board_state[self.intersection_y, self.intersection_x] = 0
-            # self.draw_board_on_canvas()
             return
 
     def check_double_three_rule(self):
@@ -177,7 +176,6 @@ class GomokuGame:
         return False
     
     def check_for_open_three(self):
-        print("open three !")
         board = self.board_state
         rows, cols = board.shape
         self.count = 0
