@@ -32,17 +32,107 @@ class GomokuGame:
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.root = tkinter.Tk()
         self.root.title("gomoku")
-        self.root.config(bg="white") # Set background color to white.
+        self.root.config(bg="#000000") # Set background color to white.
         # Tkinter frame to contain the game canvas and leave room for other GUI elements such as scores.
-        board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
-        board_frame.pack(padx=10, pady=10)
+        # main frame
+        main_frame = tkinter.Frame(self.root, bg="#eeeeee")
+        main_frame.pack(padx=1, pady=1)
+        #separate board frame from the game info frame
+        # White player
+        self.white_frame = tkinter.Frame(
+            main_frame, width=350, height=800, bg="#000000"
+        )
+        self.white_frame.pack(side=tkinter.LEFT, padx=1, fill=tkinter.Y)
+        self.white_frame.pack_propagate(False)
+
+        # Game board
+        board_frame = tkinter.Frame(main_frame, bg="#000000")
+        board_frame.pack(side=tkinter.LEFT, padx=1)
+
+        # Black player
+        self.black_frame = tkinter.Frame(
+            main_frame, width=350, height=800, bg="#000000"
+        )
+        self.black_frame.pack(side=tkinter.LEFT, padx=1, fill=tkinter.Y)
+        self.black_frame.pack_propagate(False)
+
+
+        # board_frame = tkinter.Frame(self.root, width=200, height=200, bg="red")
+        # board_frame.pack(padx=10, pady=10)
+
+        # Create the board
         self.create_game_canvas(board_frame)
+        self.create_player_info()
         self.directions = [
             (0, 1),   # Horizontal
             (1, 0),   # Vertical
             (1, 1),   # Diagonal
             (1, -1),  # Anti-diagonal
         ]
+
+    def update_turn_display(self):
+        if self.current_player == 1:
+            self.white_turn_label.config(
+                text="YOUR TURN!",
+                fg="#FFD166"
+            )
+            self.black_turn_label.config(
+                text="BLACK PLAYER",
+                fg="#FFFFFF"
+            )
+        else:
+            self.black_turn_label.config(
+                text="YOUR TURN!",
+                fg="#FFD166"
+            )
+            self.white_turn_label.config(
+                text="WHITE PLAYER",
+                fg="#FFFFFF"
+            )
+
+    def create_player_info(self):
+        self.white_turn_label = tkinter.Label(
+            self.white_frame,
+            text="WHITE PLAYER",
+            font=("Arial", 30, "bold"),
+            fg="#FFD166" if self.current_player == 1 else "#FFFFFF",
+            bg="#252525"
+        )
+        self.white_turn_label.pack(pady=25)
+
+        self.white_captures = tkinter.Label(
+            self.white_frame,
+            text=f"Captures: {self.captures[1]} / 5",
+            font=("Arial", 25),
+            fg="#E0E0E0",
+            bg="#252525"
+        )
+        self.white_captures.pack(pady=10)
+        self.black_turn_label = tkinter.Label(
+            self.black_frame,
+            text="BLACK PLAYER",
+            font=("Arial", 30, "bold"),
+            fg="#FFD166" if self.current_player == 2 else "#FFFFFF",
+            bg="#252525"
+        )
+        self.black_turn_label.pack(pady=25)
+
+        self.black_captures = tkinter.Label(
+            self.black_frame,
+            text=f"Captures: {self.captures[2]} / 5",
+            font=("Arial", 25),
+            fg="#E0E0E0",
+            bg="#252525"
+        )
+        self.black_captures.pack(pady=10)
+
+    def update_player_info(self):
+        self.white_captures.config(
+            text=f"Captures: {self.captures[1]} / 5"
+        )
+        self.black_captures.config(
+            text=f"Captures: {self.captures[2]} / 5"
+        )
 
     def start_game_loop(self):
         self.root.mainloop()
@@ -61,10 +151,13 @@ class GomokuGame:
         # self.check_double_three_rule()
         self.forbidden_or_not()
         self.capture_rule()
+        self.update_player_info()
         if self.winning_player != 0:
             print("=============================Player", self.winning_player,  "won!")
         else :
             self.current_player = 2 if self.current_player == 1 else 1
+            self.update_turn_display()
+        
         self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
 
@@ -192,6 +285,7 @@ class GomokuGame:
                 )
 
     def draw_winning_strikes(self):
+        print(self.winning_locations)
         for direction, locations in self.winning_locations.items():
             dir_vector = (
                 WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
