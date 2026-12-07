@@ -14,3 +14,8 @@ PLAYERS_NAMES = {
     1: "WHITE",
     2: "BLACK",
 }
+
+WIN_STRIKE_PATTERNS = {
+    1: torch.ones(5, device=DEVICE),
+    2: torch.ones(5, device=DEVICE) * 2,
+}

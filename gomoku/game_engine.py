@@ -4,8 +4,9 @@ from itertools import product
 
 import torch
 
+# remove min pawns to win from cfg
 from config_classes import GomokuGameConfig
-from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES
+from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS
 
 
 class GomokuGame:
@@ -304,23 +305,39 @@ class GomokuGame:
         Args:
             player (int): index of the player to check for winning locations.         
         """
-        n = self.cfg.min_pawns_in_a_row_to_win
+        player_won, winning_locations = self.detect_pattern(WIN_STRIKE_PATTERNS[player])
+        if player_won:
+            self.winning_player = player
+        for dir in WIN_STRIKE_DIRS.keys():
+            if len(winning_locations[dir]) != 0:
+                self.winning_locations[dir] = self.winning_locations.get(dir, []) + winning_locations[dir]
+
+    def detect_pattern(self, pattern: torch.Tensor) -> tuple[bool, dict[str, torch.Tensor]]:
+        """Look for a pattern and return its occurences locations.
+
+        Args:
+            pattern (torch.Tensor): pattern to detect, e.g: for a capture of player1's pawns: [2, 1, 1, 2]
+
+        Returns:
+            tuple[bool, dict[str, torch.Tensor]]: pattern_found_flag, dict w/ directions keys and start of pattern values.
+        """
+        n = len(pattern)
         horizontal = self.board_state.unfold(1, n, 1)                       # [rows, window, n]
         vertical = self.board_state.unfold(0, n, 1)                         # [window, columns, n, n]
         windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
         diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
         anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
-        winning_strikes = {
-            "horizontal": torch.all(horizontal == player, axis=-1),
-            "vertical": torch.all(vertical == player, axis=-1),
-            "diagonal": torch.all(diagonal == player, axis=-1),
-            "anti_diagonal": torch.all(anti_diagonal == player, axis=-1),
+        pattern_occurences = {
+            "horizontal": torch.all(horizontal == pattern, axis=-1),
+            "vertical": torch.all(vertical == pattern, axis=-1),
+            "diagonal": torch.all(diagonal == pattern, axis=-1),
+            "anti_diagonal": torch.all(anti_diagonal == pattern, axis=-1),
         }
-        player_won = any(map(lambda x: torch.any(x), winning_strikes.values()))
-        if player_won:
-            self.winning_player = player
-        for k, v in winning_strikes.items():
-            self.winning_locations[k] = self.winning_locations.get(k, []) + torch.argwhere(v).tolist()
+        pattern_found = any(map(lambda x: torch.any(x), pattern_occurences.values()))
+        pattern_locations: dict[str, list[list]] = {}
+        for k, v in pattern_occurences.items():
+            pattern_locations[k] = pattern_locations.get(k, []) + torch.argwhere(v).tolist()
+        return pattern_found, pattern_locations
 
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
