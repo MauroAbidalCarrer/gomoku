@@ -121,27 +121,26 @@ class GomokuGame:
         self.intersection_x = _pix_to_board_space(event.x, self.cfg)
         self.intersection_y = _pix_to_board_space(event.y, self.cfg)
         if self.board_state[self.intersection_y,  self.intersection_x] != 0:
-            print("Forbiden move: can't replace an exisiting pawn!")
+            print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: can't replace an exisiting pawn!")
             return
         
         self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
         self.check_for_open_three()
         if self.open_three[self.current_player] >= 2:
-            print("Forbiden move: This move would make a second double three!")
+            print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: This move would make a second double three!")
             self.board_state[self.intersection_y, self.intersection_x] = 0
             self.open_three[self.current_player] -= 1
             return
 
-        # self.forbidden_or_not()
         self.capture_rule()
         self.update_player_info()
+        self.uppdate_winnning_vars()
         if self.winning_player != 0:
             print("=============================Player", self.winning_player,  "won!")
         else :
             self.current_player = 2 if self.current_player == 1 else 1
             self.update_turn_display()
 
-        self.uppdate_winnning_vars()
         self.draw_board_on_canvas()
     
     def check_for_open_three(self):
@@ -191,9 +190,14 @@ class GomokuGame:
                     and player_on_positions[2] == self.opponent
                     and player_on_positions[3] == self.current_player
                 ):
+                    for i in range(1, 3):
+                        y = self.intersection_y + sign * i * direction_y
+                        x = self.intersection_x + sign * i * direction_x
+                        self.board_state[y, x] = 0
                     self.captures[self.current_player] += 1
                     self.check_capture_win()
                     print("++++++++++++++++++++++++++++++++++Capture detected!  |", self.current_player, "| capture |", self.opponent, "| Stones")
+                    print("boooooard : ", player_on_positions)
     
     # Might want to call this in update_winning_vars instead 
     def check_capture_win(self):
