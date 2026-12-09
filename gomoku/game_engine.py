@@ -6,7 +6,7 @@ import torch
 
 # remove min pawns to win from cfg
 from config_classes import GomokuGameConfig
-from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS
+from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS, OPEN_THREE_PATTERNS
 
 
 class GomokuGame:
@@ -125,7 +125,7 @@ class GomokuGame:
             return
         
         self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
-        self.check_for_open_three()
+        self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
             print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: This move would make a second double three!")
             self.board_state[self.intersection_y, self.intersection_x] = 0
@@ -142,34 +142,13 @@ class GomokuGame:
             self.update_turn_display()
 
         self.draw_board_on_canvas()
-    
-    def check_for_open_three(self):
-        board = self.board_state
-        rows, cols = board.shape
-        self.count = 0
-        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
-            for start in range(-4, 1):
-                player_on_positions = []
-                for i in range(5):
-                    offset = start + i
-                    y = self.intersection_y + offset * direction_y
-                    x = self.intersection_x + offset * direction_x
-                    if not (0 <= y < rows and 0 <= x < cols):
-                        break
-                    player_on_positions.append(board[y, x].item())
 
-                if (
-                    len(player_on_positions) == 5
-                    and player_on_positions == [
-                        0,
-                        self.current_player,
-                        self.current_player,
-                        self.current_player,
-                        0
-                    ]
-                ):
-                    print("OPEN THREE detected!")
-                    self.open_three[self.current_player] += 1
+    def check_for_open_threes(self):
+        for player, pattern in OPEN_THREE_PATTERNS.items():
+            _, n_open_threes, _ = _detect_pattern(self.board_state, pattern)
+            if n_open_threes:
+                print(f"Player {player} has {n_open_threes} open threes.")
+            self.open_three[player] = n_open_threes
 
     def capture_rule(self):
         board = self.board_state
