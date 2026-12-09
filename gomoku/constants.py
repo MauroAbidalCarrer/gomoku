@@ -15,15 +15,17 @@ PLAYERS_NAMES = {
     2: "BLACK",
 }
 
-WIN_STRIKE_PATTERNS = {
-    1: torch.ones(5, device=DEVICE),
-    2: torch.ones(5, device=DEVICE) * 2,
-}
-OPEN_THREE_PATTERNS = {
-    1: torch.Tensor([0, 1, 1, 1, 0], device=DEVICE),
-    2: torch.Tensor([0, 2, 2, 2, 0], device=DEVICE),
-}
-CAPTURE_PATTERNS = {
-    1: torch.Tensor([1, 2, 2, 1], device=DEVICE),
-    2: torch.Tensor([2, 1, 1, 2], device=DEVICE),
+PATTERNS: dict[int, dict[int, torch.Tensor]] = {
+    "win_strike": {
+        1: torch.ones(5, device=DEVICE),
+        2: torch.ones(5, device=DEVICE) * 2,
+    },
+    "open_three": {
+        1: torch.Tensor([0, 1, 1, 1, 0], device=DEVICE),
+        2: torch.Tensor([0, 2, 2, 2, 0], device=DEVICE),
+    },
+    "capture": {
+        1: torch.Tensor([1, 2, 2, 1], device=DEVICE),
+        2: torch.Tensor([2, 1, 1, 2], device=DEVICE),
+    },
 }

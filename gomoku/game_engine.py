@@ -6,7 +6,7 @@ import torch
 
 # remove min pawns to win from cfg
 from config_classes import GomokuGameConfig
-from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS, OPEN_THREE_PATTERNS, CAPTURE_PATTERNS
+from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
 
 
 class GomokuGame:
@@ -143,14 +143,14 @@ class GomokuGame:
         self.draw_board_on_canvas()
 
     def check_for_open_threes(self):
-        for player, pattern in OPEN_THREE_PATTERNS.items():
+        for player, pattern in PATTERNS["open_three"].items():
             _, n_open_threes, _ = _detect_pattern(self.board_state, pattern)
             if n_open_threes:
                 print(f"Player {player} has {n_open_threes} open threes.")
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):
-        for player, pattern in CAPTURE_PATTERNS.items():
+        for player, pattern in PATTERNS["capture"].items():
             _, n_captures, capture_coords = _detect_pattern(self.board_state, pattern)
             self.captures[player] += n_captures
             for coord in capture_coords:
@@ -218,8 +218,8 @@ class GomokuGame:
         Recalculates winning variables from scratch.
         Resets their previous values before determining the current values.
         """
-        _, p1_n_strikes, p1_strikes = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[1])
-        _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[2])
+        _, p1_n_strikes, p1_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"][1])
+        _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"][2])
         self.winning_player = torch.tensor((0, p1_n_strikes, p2_n_strikes)).argmax().item()
         self.winning_coords = torch.cat((p1_strikes, p2_strikes))
         for player in range(1, 3):
