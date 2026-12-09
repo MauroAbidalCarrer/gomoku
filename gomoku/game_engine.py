@@ -15,7 +15,7 @@ class GomokuGame:
         # Holds the starting position of any winning strike.
         # Keys: direction of the strike: "horizontal", "anti_diagonal", ect..
         # Values: list of positions (which them self are lists of two elements (y and x)).
-        self.winning_locations = {}
+        self.winning_coords = {}
         self.current_player: Literal[1, 2] = 1
         self.winning_player = 0
         self.intersection_x = 0
@@ -216,7 +216,7 @@ class GomokuGame:
         self.draw_pawns()
         self.draw_winning_strikes()
         self.canvas.pack()
-    
+
     def draw_board_grid(self):
         self.canvas.create_rectangle(
             0, 0,
@@ -252,77 +252,57 @@ class GomokuGame:
                 )
 
     def draw_winning_strikes(self):
-        for direction, locations in self.winning_locations.items():
-            dir_vector = (
-                WIN_STRIKE_DIRS[direction][0] * (self.cfg.min_pawns_in_a_row_to_win - 1),
-                WIN_STRIKE_DIRS[direction][1] * (self.cfg.min_pawns_in_a_row_to_win - 1),
-            )
-            for location in locations:
-                if direction == "anti_diagonal":
-                    location[0] += self.cfg.min_pawns_in_a_row_to_win - 1
-                start_x = (location[1] + 1) * self.cfg.cell_size
-                start_y = (location[0] + 1) * self.cfg.cell_size
-                end_x = (dir_vector[0] + (location[1] + 1)) * self.cfg.cell_size
-                end_y = (dir_vector[1] + (location[0] + 1)) * self.cfg.cell_size
-                self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
+        stirke_offset = self.cfg.min_pawns_in_a_row_to_win - 1
+        for coords in self.winning_coords:
+            start_x = (coords[1] + 1).item() * self.cfg.cell_size
+            start_y = (coords[0] + 1).item() * self.cfg.cell_size
+            end_x = (coords[2] * stirke_offset + (coords[1] + 1)).item() * self.cfg.cell_size
+            end_y = (coords[3] * stirke_offset + (coords[0] + 1)).item() * self.cfg.cell_size
+            self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
     def uppdate_winnning_vars(self):
         """
         Recalculates winning variables from scratch.
         Resets their previous values before determining the current values.
         """
-        self.winning_locations = {}
-        self.winning_player = 0
-        # Remove that comment
-        # self.captures = {
-        #     1: 0,
-        #     2: 0
-        # }
-        self.update_winning_vars_for_single_player(1)
-        self.update_winning_vars_for_single_player(2)
+        _, p1_n_strikes, p1_strikes = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[1])
+        _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[2])
+        self.winning_player = torch.tensor((0, p1_n_strikes, p2_n_strikes)).argmax().item()
+        self.winning_coords = torch.cat((p1_strikes, p2_strikes))
 
-    def update_winning_vars_for_single_player(self, player: int):
-        """
-        Appends any winning locations to self.winning_locations of the selected player.  
-        Updates self.winning_player if the player won.
-        Checks for wins and locations in a vectorized manner.
-        Args:
-            player (int): index of the player to check for winning locations.         
-        """
-        player_won, winning_locations = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[player])
-        if player_won:
-            self.winning_player = player
-        for dir in WIN_STRIKE_DIRS.keys():
-            if len(winning_locations[dir]) != 0:
-                self.winning_locations[dir] = self.winning_locations.get(dir, []) + winning_locations[dir]
-
-def _detect_pattern(board_state: torch.Tensor, pattern: torch.Tensor) -> tuple[bool, dict[str, torch.Tensor]]:
-    """Look for a pattern and return its occurences locations.
-
-    Args:
-        pattern (torch.Tensor): pattern to detect, e.g: for a capture of player1's pawns: [2, 1, 1, 2]
-
+def _detect_pattern(
+    board_state: torch.Tensor,
+    pattern: torch.Tensor,
+) -> tuple[bool, int, torch.Tensor]:
+    """
+    Look for a pattern and return its occurrence locations.
     Returns:
-        tuple[bool, dict[str, torch.Tensor]]: pattern_found_flag, dict w/ directions keys and start of pattern values.
+        tuple:  
+            pattern_found_flag: bool  
+            n_occurrences: int  
+            locations: Tensor of shape [n_occurrences, 4], columns [start_x, start_y, dir_x, dir_y].  
     """
     n = len(pattern)
-    horizontal = board_state.unfold(1, n, 1)                       # [rows, window, n]
-    vertical = board_state.unfold(0, n, 1)                         # [window, columns, n, n]
-    windows = horizontal.unfold(0, n, 1)                                # [n_windows, n_windows, n, n]
-    diagonal = torch.diagonal(windows, dim1=-2, dim2=-1)                # [n_windows, n_windows, n]
-    anti_diagonal = torch.diagonal(windows.flip(-1), dim1=-2, dim2=-1)  # [n_windows, n_windows, n]
-    pattern_occurences = {
-        "horizontal": torch.all(horizontal == pattern, axis=-1),
-        "vertical": torch.all(vertical == pattern, axis=-1),
-        "diagonal": torch.all(diagonal == pattern, axis=-1),
-        "anti_diagonal": torch.all(anti_diagonal == pattern, axis=-1),
+    windows = board_state.unfold(0, n, 1).unfold(1, n, 1)
+    views = {
+        "horizontal": board_state.unfold(1, n, 1),
+        "vertical": board_state.unfold(0, n, 1),
+        "diagonal": windows.diagonal(dim1=-2, dim2=-1),
+        "anti_diagonal": windows.flip(-1).diagonal(dim1=-2, dim2=-1),
     }
-    pattern_found = any(map(lambda x: torch.any(x), pattern_occurences.values()))
-    pattern_locations: dict[str, list[list]] = {}
-    for k, v in pattern_occurences.items():
-        pattern_locations[k] = pattern_locations.get(k, []) + torch.argwhere(v).tolist()
-    return pattern_found, pattern_locations
-
+    get_occ_coords = lambda v: v.eq(pattern).all(dim=-1).argwhere()
+    occurences_coords = {k: get_occ_coords(v) for k, v in views.items()}
+    occurences_coords["anti_diagonal"][:, 0] += n - 1
+    coords = []
+    for direction, locations in occurences_coords.items():
+        dir_x, dir_y = WIN_STRIKE_DIRS[direction]
+        directions = (
+            torch.tensor([dir_x, dir_y], device=locations.device, dtype=locations.dtype)
+            .expand(locations.shape[0], -1)
+        )
+        coords.append(torch.cat((locations, directions), dim=1))
+    coords = torch.cat(coords)
+    return len(coords) > 0, len(coords), coords
 
 def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     """Returns the closest index in the board grid along an axis."""
