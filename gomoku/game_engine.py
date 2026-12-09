@@ -6,7 +6,7 @@ import torch
 
 # remove min pawns to win from cfg
 from config_classes import GomokuGameConfig
-from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS, OPEN_THREE_PATTERNS
+from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, WIN_STRIKE_PATTERNS, OPEN_THREE_PATTERNS, CAPTURE_PATTERNS
 
 
 class GomokuGame:
@@ -15,7 +15,7 @@ class GomokuGame:
         # Holds the starting position of any winning strike.
         # Keys: direction of the strike: "horizontal", "anti_diagonal", ect..
         # Values: list of positions (which them self are lists of two elements (y and x)).
-        self.winning_coords = {}
+        self.winning_coords = torch.empty(0, 4, device=DEVICE, dtype=torch.long)
         self.current_player: Literal[1, 2] = 1
         self.winning_player = 0
         self.intersection_x = 0
@@ -123,7 +123,7 @@ class GomokuGame:
         if self.board_state[self.intersection_y,  self.intersection_x] != 0:
             print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: can't replace an exisiting pawn!")
             return
-        
+
         self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
         self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
@@ -131,12 +131,11 @@ class GomokuGame:
             self.board_state[self.intersection_y, self.intersection_x] = 0
             self.open_three[self.current_player] -= 1
             return
-
         self.capture_rule()
         self.update_player_info()
         self.uppdate_winnning_vars()
         if self.winning_player != 0:
-            print("=============================Player", self.winning_player,  "won!")
+            print("PLAYER", self.winning_player, "WON!")
         else :
             self.current_player = 2 if self.current_player == 1 else 1
             self.update_turn_display()
@@ -151,39 +150,13 @@ class GomokuGame:
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):
-        board = self.board_state
-        for direction_x, direction_y in WIN_STRIKE_DIRS.values():
-            rows, cols = board.shape
-            for sign in (-1, 1):
-                player_on_positions = []
-                for i in range(4):
-                    y = self.intersection_y + sign * i * direction_y
-                    x = self.intersection_x + sign * i * direction_x
-                    if not (0 <= y < rows and 0 <= x < cols):
-                        break
-                    player_on_positions.append(board[y, x])
-                if (
-                    len(player_on_positions) == 4
-                    and player_on_positions[0] == self.current_player
-                    and player_on_positions[1] == self.opponent
-                    and player_on_positions[2] == self.opponent
-                    and player_on_positions[3] == self.current_player
-                ):
-                    for i in range(1, 3):
-                        y = self.intersection_y + sign * i * direction_y
-                        x = self.intersection_x + sign * i * direction_x
-                        self.board_state[y, x] = 0
-                    self.captures[self.current_player] += 1
-                    self.check_capture_win()
-                    print("++++++++++++++++++++++++++++++++++Capture detected!  |", self.current_player, "| capture |", self.opponent, "| Stones")
-                    print("boooooard : ", player_on_positions)
-    
-    # Might want to call this in update_winning_vars instead 
-    def check_capture_win(self):
-        print("----> ", self.captures)
-        print("----> ", self.captures[self.current_player])
-        if self.captures[self.current_player] >= 5:
-            self.winning_player = self.current_player
+        for player, pattern in CAPTURE_PATTERNS.items():
+            _, n_captures, capture_coords = _detect_pattern(self.board_state, pattern)
+            self.captures[player] += n_captures
+            for coord in capture_coords:
+                for off in range(1, 3):
+                    pawn_coords = loc_from_coord_and_off(coord, off)
+                    self.board_state[pawn_coords[0], pawn_coords[1]] = 0
 
     def draw_board_on_canvas(self):
         """
@@ -233,10 +206,11 @@ class GomokuGame:
     def draw_winning_strikes(self):
         stirke_offset = self.cfg.min_pawns_in_a_row_to_win - 1
         for coords in self.winning_coords:
-            start_x = (coords[1] + 1).item() * self.cfg.cell_size
-            start_y = (coords[0] + 1).item() * self.cfg.cell_size
-            end_x = (coords[2] * stirke_offset + (coords[1] + 1)).item() * self.cfg.cell_size
-            end_y = (coords[3] * stirke_offset + (coords[0] + 1)).item() * self.cfg.cell_size
+            coords[:2] += 1
+            start_x = coords[1].item() * self.cfg.cell_size
+            start_y = coords[0].item() * self.cfg.cell_size
+            # have to reverse end_y and end_x bc idk why tbh
+            end_y, end_x = (loc_from_coord_and_off(coords, stirke_offset) * self.cfg.cell_size).tolist()
             self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
     def uppdate_winnning_vars(self):
@@ -248,6 +222,10 @@ class GomokuGame:
         _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, WIN_STRIKE_PATTERNS[2])
         self.winning_player = torch.tensor((0, p1_n_strikes, p2_n_strikes)).argmax().item()
         self.winning_coords = torch.cat((p1_strikes, p2_strikes))
+        for player in range(1, 3):
+            if self.captures[player] >= 5:
+                print(f"Player {player} has more 4 captures.")
+                self.winning_player = self.current_player
 
 def _detect_pattern(
     board_state: torch.Tensor,
@@ -273,8 +251,8 @@ def _detect_pattern(
     occurences_coords = {k: get_occ_coords(v) for k, v in views.items()}
     occurences_coords["anti_diagonal"][:, 0] += n - 1
     coords = []
-    for direction, locations in occurences_coords.items():
-        dir_x, dir_y = WIN_STRIKE_DIRS[direction]
+    for dir_name, locations in occurences_coords.items():
+        dir_x, dir_y = WIN_STRIKE_DIRS[dir_name]
         directions = (
             torch.tensor([dir_x, dir_y], device=locations.device, dtype=locations.dtype)
             .expand(locations.shape[0], -1)
@@ -302,9 +280,11 @@ def _create_empty_board_state(n_intersections: int) -> torch.Tensor:
         dtype=torch.uint8,
     )
 
+def loc_from_coord_and_off(coord: torch.Tensor, off: int) -> torch.Tensor:
+    return coord[:2] + coord[2:] * off
+
 
 if __name__ == "__main__":
     dflt_cfg = GomokuGameConfig()
     game = GomokuGame(dflt_cfg)
     game.start_game_loop()
-

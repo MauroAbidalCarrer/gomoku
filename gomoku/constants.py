@@ -5,10 +5,10 @@ import torch
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 # Directions in which to draw the winning strikes lines.
 WIN_STRIKE_DIRS = {
-    "horizontal":  (1, 0),
-    "vertical":  (0, 1),
+    "horizontal":  (0, 1),
+    "vertical":  (1, 0),
     "diagonal":  (1, 1),
-    "anti_diagonal":  (1, -1),
+    "anti_diagonal":  (-1, 1),
 }
 PLAYERS_NAMES = {
     1: "WHITE",
@@ -22,4 +22,8 @@ WIN_STRIKE_PATTERNS = {
 OPEN_THREE_PATTERNS = {
     1: torch.Tensor([0, 1, 1, 1, 0], device=DEVICE),
     2: torch.Tensor([0, 2, 2, 2, 0], device=DEVICE),
+}
+CAPTURE_PATTERNS = {
+    1: torch.Tensor([1, 2, 2, 1], device=DEVICE),
+    2: torch.Tensor([2, 1, 1, 2], device=DEVICE),
 }
