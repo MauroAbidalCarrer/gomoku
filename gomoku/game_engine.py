@@ -35,30 +35,18 @@ class GomokuGame:
         self.root.config(bg="#000000") # Set background color to white.
         # Tkinter frame to contain the game canvas and leave room for other GUI elements such as scores.
         # main frame
-        main_frame = tkinter.Frame(self.root, bg="#eeeeee")
-        main_frame.pack(padx=1, pady=1)
+        self.main_frame = tkinter.Frame(self.root, bg="#eeeeee")
+        self.main_frame.pack(padx=1, pady=1)
         #separate board frame from the game info frame
         self.players_captures: dict[int, tkinter.Label] = {}
         self.turn_labels: dict[int, tkinter.Label] = {}
-        self.create_player_info(
-            self.current_player,
-            main_frame,
-            color="#FFD166",
-            side="right",
-        )
-        self.create_player_info(
-            self.opponent,
-            main_frame,
-            color="#FFFFFF",
-            side="left",
-        )
-
+        self.create_player_info(self.current_player, self.main_frame, color="#FFD166", side="right")
+        self.create_player_info(self.opponent, self.main_frame, color="#FFFFFF", side="left")
         # Game board
-        board_frame = tkinter.Frame(main_frame, bg="#000000")
-        board_frame.pack(side=tkinter.LEFT, padx=1)
-
+        self.board_frame = tkinter.Frame(self.main_frame, width=800, height=800, bg="#252525")
+        self.board_frame.pack(side=tkinter.LEFT, padx=1)
         # Create the board
-        self.create_game_canvas(board_frame)
+        self.create_game_canvas(self.board_frame)
     
     @property
     def opponent(self) -> int:
@@ -115,7 +103,24 @@ class GomokuGame:
     def create_game_canvas(self, parent: tkinter.Tk) -> tkinter.Canvas:
         self.canvas = tkinter.Canvas(parent, width=800, height=800)
         self.draw_board_on_canvas()
+        self.canvas.bind("<Motion>", self.on_mouse_motion)
         self.canvas.bind("<Button-1>", self.on_canvas_click)
+
+    def on_mouse_motion(self, event: tkinter.Event):
+        self.canvas.delete("shadow")
+        x = _pix_to_board_space(event.x, self.cfg)
+        y = _pix_to_board_space(event.y, self.cfg)
+        if self.board_state[y,  x] == 0:
+            self.canvas.create_oval(
+                        x * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
+                        y * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
+                        x * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
+                        y * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
+                        fill = "white" if self.current_player == 1 else "black",
+                        outline = "",
+                        width = self.cfg.pawn_radius,
+                        tags="shadow"
+                    )
 
     def on_canvas_click(self, event: tkinter.Event):
         self.intersection_x = _pix_to_board_space(event.x, self.cfg)
@@ -134,14 +139,15 @@ class GomokuGame:
 
         self.capture_rule()
         self.update_player_info()
-        self.uppdate_winnning_vars()
+        print("win ", self.winning_player)
         if self.winning_player != 0:
-            self.show_winner_window()
             print("=============================Player", self.winning_player,  "won!")
-        else :
-            self.current_player = 2 if self.current_player == 1 else 1
-            self.update_turn_display()
+            self.show_winner_window()
+            return
 
+        self.uppdate_winnning_vars()
+        self.current_player = 2 if self.current_player == 1 else 1
+        self.update_turn_display()
         self.draw_board_on_canvas()
     
     def check_for_open_three(self):
@@ -268,43 +274,33 @@ class GomokuGame:
                 self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
     def show_winner_window(self):
-        self.winner_window = tkinter.Toplevel(self.root)
-        self.winner_window.title("GAME OVER")
-        self.winner_window.geometry("600x350")
-        self.winner_window.config(bg="#252525")
-        self.winner_window.resizable(False, False)
-
+        self.canvas.destroy()
         tkinter.Label(
-            self.winner_window,
-            text=f"{PLAYERS_NAMES[self.winning_player]} WOOOON !",
-            font=("Arial", 25, 'bold'),
-            fg="#E0E0E0",
+            self.board_frame,
+            text=f"🎉 CONGRATULATIONS{PLAYERS_NAMES[self.winning_player]} WINS! 🎊",
+            font=("Arial", 35, "bold"),
+            fg="#FFD166",
             bg="#252525"
-        ).pack(pady=30)
-
+        ).pack(expand=True)
         tkinter.Button(
-            self.winner_window,
+            self.board_frame,
             text="Restart",
-            font=("Arial", 15, 'bold'),
-            command = self.restart_game
-        ).pack(pady=10)
-
-        self.winner_window.grab_set()
+            font=("Arial", 20, "bold"),
+            command=self.restart_game
+        ).pack(pady=20)
 
     def restart_game(self):
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.current_player = 1
         self.winning_player = 0
-
         self.captures = {1: 0, 2: 0}
         self.open_three = {1: 0, 2: 0}
         self.winning_locations = {}
-
-        self.winner_window.destroy()
-
+        for widget in self.board_frame.winfo_children():
+            widget.destroy()
+        self.create_game_canvas(self.board_frame)
         self.update_player_info()
         self.update_turn_display()
-        self.draw_board_on_canvas()
 
     def uppdate_winnning_vars(self):
         """
@@ -313,11 +309,6 @@ class GomokuGame:
         """
         self.winning_locations = {}
         self.winning_player = 0
-        # Remove that comment
-        # self.captures = {
-        #     1: 0,
-        #     2: 0
-        # }
         self.update_winning_vars_for_single_player(1)
         self.update_winning_vars_for_single_player(2)
 
