@@ -121,6 +121,7 @@ class GomokuGame:
                         width = self.cfg.pawn_radius,
                         tags="shadow"
                     )
+                # x, y, fill, width, tags
 
     def on_canvas_click(self, event: tkinter.Event):
         self.intersection_x = _pix_to_board_space(event.x, self.cfg)
@@ -138,14 +139,14 @@ class GomokuGame:
             return
 
         self.capture_rule()
+        self.uppdate_winnning_vars()
         self.update_player_info()
         print("win ", self.winning_player)
         if self.winning_player != 0:
             print("=============================Player", self.winning_player,  "won!")
+            self.draw_board_on_canvas()
             self.show_winner_window()
             return
-
-        self.uppdate_winnning_vars()
         self.current_player = 2 if self.current_player == 1 else 1
         self.update_turn_display()
         self.draw_board_on_canvas()
@@ -274,20 +275,28 @@ class GomokuGame:
                 self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
     def show_winner_window(self):
-        self.canvas.destroy()
-        tkinter.Label(
+        self.canvas.unbind("<Motion>")
+        self.canvas.unbind("<Button-1>")
+        self.winner_frame = tkinter.Frame(
             self.board_frame,
-            text=f"🎉 CONGRATULATIONS{PLAYERS_NAMES[self.winning_player]} WINS! 🎊",
-            font=("Arial", 35, "bold"),
+            bg="#252525"
+        )
+        self.winner_frame.pack(side=tkinter.BOTTOM, fill=tkinter.X, pady=10)
+
+        tkinter.Label(
+            self.winner_frame,
+            text=f"🎉 CONGRATULATIONS! {PLAYERS_NAMES[self.winning_player]} WINS! 🎊",
+            font=("Arial", 40, "bold"),
             fg="#FFD166",
             bg="#252525"
-        ).pack(expand=True)
+        ).pack(pady=10)
+
         tkinter.Button(
-            self.board_frame,
+            self.winner_frame,
             text="Restart",
-            font=("Arial", 20, "bold"),
+            font=("Arial", 40, "bold"),
             command=self.restart_game
-        ).pack(pady=20)
+        ).pack(pady=10)
 
     def restart_game(self):
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
@@ -296,9 +305,10 @@ class GomokuGame:
         self.captures = {1: 0, 2: 0}
         self.open_three = {1: 0, 2: 0}
         self.winning_locations = {}
-        for widget in self.board_frame.winfo_children():
-            widget.destroy()
-        self.create_game_canvas(self.board_frame)
+        self.winner_frame.destroy()
+        self.canvas.bind("<Motion>", self.on_mouse_motion)
+        self.canvas.bind("<Button-1>", self.on_canvas_click)
+        self.draw_board_on_canvas()
         self.update_player_info()
         self.update_turn_display()
 
