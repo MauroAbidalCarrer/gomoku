@@ -6,5 +6,14 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "numpy>=2.5.5",
+    "pillow>=13.0.0",
     "torch>=2.15.0",
 ]
+
+[tool.uv.build-backend]
+module-name = "gomoku"
+module-root = ""
+
+[build-system]
+requires = ["uv_build>=0.12.12,<0.13.0"]
+build-backend = "uv_build"
