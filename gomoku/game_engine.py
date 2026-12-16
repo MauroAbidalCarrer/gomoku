@@ -5,8 +5,8 @@ from itertools import product
 import torch
 
 # remove min pawns to win from cfg
-from config_classes import GomokuGameConfig
-from constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
+from gomoku.config_classes import GomokuGameConfig
+from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
 
 
 class GomokuGame:
