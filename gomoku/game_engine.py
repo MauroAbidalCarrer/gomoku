@@ -9,6 +9,13 @@ from gomoku.config_classes import GomokuGameConfig
 from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
 
 
+class ForbidenMoveException(Exception):
+    """Exception raised for custom error scenarios."""
+
+    def __init__(self, message):
+        self.message = message
+        super().__init__(self.message)
+
 class GomokuGame:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
@@ -18,8 +25,6 @@ class GomokuGame:
         self.winning_coords = torch.empty(0, 4, device=DEVICE, dtype=torch.long)
         self.current_player: Literal[1, 2] = 1
         self.winning_player = 0
-        self.intersection_x = 0
-        self.intersection_y = 0
         self.captures = {
             1: 0,
             2: 0
@@ -118,19 +123,27 @@ class GomokuGame:
         self.canvas.bind("<Button-1>", self.on_canvas_click)
 
     def on_canvas_click(self, event: tkinter.Event):
-        self.intersection_x = _pix_to_board_space(event.x, self.cfg)
-        self.intersection_y = _pix_to_board_space(event.y, self.cfg)
-        if self.board_state[self.intersection_y,  self.intersection_x] != 0:
-            print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: can't replace an exisiting pawn!")
-            return
+        move_pos = torch.Tensor([
+            _pix_to_board_space(event.y, self.cfg),
+            _pix_to_board_space(event.x, self.cfg),],
+        ).to(dtype=torch.long)
+        try:
+            self.play_move(move_pos)
+        except ForbidenMoveException as e:
+            print(e)
+        self.draw_board_on_canvas()
 
-        self.board_state[self.intersection_y,  self.intersection_x] = self.current_player
+    def play_move(self, move_pos: torch.Tensor):
+        if self.winning_player != 0:
+            raise ForbidenMoveException("Can't play when the game is already finished!")
+        if self.board_state[move_pos[0],  move_pos[1]] != 0:
+            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: can't replace an exisiting pawn!")
+        self.board_state[move_pos[0],  move_pos[1]] = self.current_player
         self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
-            print(f"Forbiden move at {self.intersection_x} {self.intersection_y}: This move would make a second double three!")
-            self.board_state[self.intersection_y, self.intersection_x] = 0
+            self.board_state[move_pos[0], move_pos[1]] = 0
             self.open_three[self.current_player] -= 1
-            return
+            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: This move would make a second open three!")
         self.capture_rule()
         self.update_player_info()
         self.uppdate_winnning_vars()
@@ -140,7 +153,7 @@ class GomokuGame:
             self.current_player = 2 if self.current_player == 1 else 1
             self.update_turn_display()
 
-        self.draw_board_on_canvas()
+
 
     def check_for_open_threes(self):
         for player, pattern in PATTERNS["open_three"].items():
