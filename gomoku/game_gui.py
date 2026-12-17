@@ -1,6 +1,6 @@
 import tkinter
-from typing import Literal
 from itertools import product
+from typing import Literal, Callable, Optional
 
 import torch
 
@@ -13,10 +13,18 @@ from gomoku.game_engine import (
 )
 
 
+bot_fn = Callable[[torch.Tensor, GomokuGameConfig, int],  torch.Tensor]
+
+
 class GomokuGameGUI:
-    def __init__(self, game_cfg: GomokuGameConfig):
+    def __init__(
+        self,
+        game_cfg: GomokuGameConfig,
+        bot_fns: dict[int, bot_fn] = {},
+    ):
         self.engine = GomokuGame(game_cfg)
         self.create_tkinter_gui()
+        self.bot_fns = bot_fns
 
     def create_tkinter_gui(self):
         self.root = tkinter.Tk()
@@ -86,6 +94,13 @@ class GomokuGameGUI:
         self.engine.players_captures[player].pack(pady=10)
 
     def start_game_loop(self):
+        if 1 in self.bot_fns:
+            bot_move = self.bot_fns[1](
+                self.engine.board_state,
+                self.engine.cfg,
+                1,
+            )
+            self.play_move(bot_move)
         self.root.mainloop()
 
     def create_game_canvas(self, parent: tkinter.Tk) -> tkinter.Canvas:
@@ -94,14 +109,36 @@ class GomokuGameGUI:
         self.canvas.bind("<Button-1>", self.on_canvas_click)
 
     def on_canvas_click(self, event: tkinter.Event):
+        if self.engine.current_player in self.bot_fns:
+            print(f"Player {self.engine.current_player} is a bot and has not done predicting its next move, please wait.")
+            return
         move_pos = torch.Tensor([
             _pix_to_board_space(event.y, self.engine.cfg),
             _pix_to_board_space(event.x, self.engine.cfg),],
         ).to(dtype=torch.long)
         try:
-            self.engine.play_move(move_pos)
+            self.play_move(move_pos)
         except ForbidenMoveException as e:
             print(e)
+
+    def play_bot_move(self):
+        current_player = self.engine.current_player
+        if current_player not in self.bot_fns:
+            raise ValueError(f"play_bot_move called for player {current_player} but no bot function is present for it.")
+        move = self.bot_fns[current_player](
+            self.engine.board_state,
+            self.engine.cfg,
+            current_player,
+        )
+        self.play_move(move)
+
+    def play_move(self, move: torch.Tensor):
+        self.engine.play_move(move)
+        self.update_display()
+        if self.engine.current_player in self.bot_fns:
+            self.root.after(0, self.play_bot_move)
+        
+    def update_display(self):
         self.update_player_info()
         self.draw_board_on_canvas()
         self.update_turn_display()
@@ -175,7 +212,14 @@ def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     return clamped
 
 
+def random_move(
+    board_state: torch.Tensor,
+    game_cfg: GomokuGameConfig,
+    current_player: int,
+) -> torch.Tensor:
+    return torch.randint(0, game_cfg.n_intersections, (2, ))
+
 if __name__ == "__main__":
     game_cfg = GomokuGameConfig()
-    game = GomokuGameGUI(game_cfg)
+    game = GomokuGameGUI(game_cfg, {1: random_move, 2: random_move})
     game.start_game_loop()
