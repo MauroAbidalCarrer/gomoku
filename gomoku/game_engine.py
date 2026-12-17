@@ -7,6 +7,9 @@ from gomoku.config_classes import GomokuGameConfig
 from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
 
 
+OPEN_TWO = torch.Tensor([0, 1, 1, 0], device=DEVICE)
+
+
 class ForbidenMoveException(Exception):
     """Exception raised for custom error scenarios."""
 
@@ -31,7 +34,6 @@ class GomokuGameEngine:
             1: 0,
             -1: 0
         }
-        
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.players_captures: dict[int, tkinter.Label] = {}
     
@@ -58,6 +60,17 @@ class GomokuGameEngine:
             self.current_player = self.opponent#2 if self.current_player == 1 else 1
 
     # Check for open threes a second time after captures?
+    @property 
+    def allowed_moves(self) -> torch.Tensor:
+        """Allowed moves of the current player as 2D boolean mask."""
+        empty_inters = self.board_state == 0
+        return empty_inters
+        _, _, open_two_locs = _detect_pattern(self.board_state, OPEN_TWO)
+        n_open_threes = self.open_three[self.current_player]
+        empty_inters.scatter_(open_two_locs, n_open_threes == 1)
+        # empty_inters.scatter_()
+
+
     def check_for_open_threes(self):
         for player in (-1, 1):
             pattern = player * PATTERNS["open_three"]
