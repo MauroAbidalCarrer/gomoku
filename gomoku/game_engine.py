@@ -1,11 +1,10 @@
 import tkinter
 from typing import Literal
-from itertools import product
 
 import torch
 
 from gomoku.config_classes import GomokuGameConfig
-from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
+from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
 
 
 class ForbidenMoveException(Exception):
@@ -15,7 +14,7 @@ class ForbidenMoveException(Exception):
         self.message = message
         super().__init__(self.message)
 
-class GomokuGame:
+class GomokuGameEngine:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
         # Holds the starting position of any winning strike.
