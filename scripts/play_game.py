@@ -51,7 +51,7 @@ class GomokuGame:
     def play_move(self, move: torch.Tensor):
         self.engine.play_move(move)
         self.gui.update_display()
-        if self.engine.current_player in self.bot_fns:
+        if self.engine.current_player in self.bot_fns and self.engine.winning_player == 0:
             self.gui.root.after(self.bot_delay, self.play_bot_move)
 
 def random_move(game_engine: GomokuGameEngine) -> torch.Tensor:
@@ -63,5 +63,5 @@ def random_move(game_engine: GomokuGameEngine) -> torch.Tensor:
     return move[0]
 
 if __name__ == "__main__":
-    game = GomokuGame({1: random_move, 2: random_move}, 50)
+    game = GomokuGame({1: random_move, -1: random_move}, 50)
     game.start_game_loop()
