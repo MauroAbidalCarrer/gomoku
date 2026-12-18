@@ -113,6 +113,7 @@ class GomokuGameGUI:
         self.draw_board_grid()
         self.draw_pawns()
         self.draw_winning_strikes()
+        self.draw_allowed_moves()
         self.canvas.pack()
 
     def draw_board_grid(self):
@@ -150,17 +151,29 @@ class GomokuGameGUI:
                 )
 
     def draw_winning_strikes(self):
-        stirke_offset = self.cfg.min_pawns_in_a_row_to_win - 1
+        strike_offset = self.cfg.min_pawns_in_a_row_to_win - 1
         winning_coords = self.engine.winning_coords + torch.tensor([1, 1, 0, 0], device=self.engine.winning_coords.device)
         for coords in winning_coords:
-            # coords[:2] += 1
             start_x = coords[1].item() * self.cfg.cell_size
             start_y = coords[0].item() * self.cfg.cell_size
             # have to reverse end_y and end_x bc idk why tbh
-            end_y, end_x = (loc_from_coord_and_off(coords, stirke_offset) * self.cfg.cell_size).tolist()
+            end_y, end_x = (loc_from_coord_and_off(coords, strike_offset) * self.cfg.cell_size).tolist()
             self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
-
+    def draw_allowed_moves(self):
+        allowed_moves = self.engine.allowed_moves
+        cell_size = self.cfg.cell_size
+        half_cell_size = self.cfg.cell_size / 2
+        for x, y in product(range(self.cfg.n_intersections), range(self.cfg.n_intersections)):
+            if allowed_moves[y, x]:
+                self.canvas.create_oval(
+                    x * cell_size + half_cell_size, y * cell_size + half_cell_size,
+                    x * cell_size + half_cell_size * 3, y * cell_size + half_cell_size * 3, # This is dumb I know...
+                    # fill="#80c0807c",
+                    fill="",
+                    outline="green",
+                )
+            
 def pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     """Returns the closest index in the board grid along an axis."""
     offset  = x - cfg.cell_size
