@@ -108,7 +108,7 @@ class GomokuGameGUI:
 
     def update_player_info(self):
         self.engine.players_captures[1].config(text=f"Captures: {self.engine.captures[1]} / 5")
-        self.engine.players_captures[2].config(text=f"Captures: {self.engine.captures[2]} / 5")
+        self.engine.players_captures[-1].config(text=f"Captures: {self.engine.captures[-1]} / 5")
 
     def draw_board_on_canvas(self):
         """
