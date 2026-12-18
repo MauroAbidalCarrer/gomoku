@@ -55,8 +55,8 @@ class GomokuGame:
         self.uppdate_winnning_vars()
         if self.winning_player != 0:
             print("PLAYER", self.winning_player, "WON!")
-        else :
-            self.current_player = self.opponent#2 if self.current_player == 1 else 1
+        # else :
+            # self.current_player = self.opponent#2 if self.current_player == 1 else 1
 
     # Check for open threes a second time after captures?
     def check_for_open_threes(self):

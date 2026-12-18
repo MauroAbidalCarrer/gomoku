@@ -9,7 +9,8 @@ from gomoku.constants import PLAYERS_NAMES
 from gomoku.game_engine import (
     GomokuGame,
     ForbidenMoveException,
-    loc_from_coord_and_off
+    loc_from_coord_and_off,
+    _create_empty_board_state
 )
 
 
@@ -40,9 +41,9 @@ class GomokuGameGUI:
             side="left",
         )
         # Game board
-        board_frame = tkinter.Frame(main_frame, bg="#000000")
-        board_frame.pack(side=tkinter.LEFT, padx=1)
-        self.create_game_canvas(board_frame)
+        self.board_frame = tkinter.Frame(main_frame, bg="#000000")
+        self.board_frame.pack(side=tkinter.LEFT, padx=1)
+        self.create_game_canvas(self.board_frame)
 
     def update_turn_display(self):
         self.turn_labels[self.engine.current_player].config(
@@ -91,7 +92,24 @@ class GomokuGameGUI:
     def create_game_canvas(self, parent: tkinter.Tk) -> tkinter.Canvas:
         self.canvas = tkinter.Canvas(parent, width=800, height=800)
         self.draw_board_on_canvas()
+        self.canvas.bind("<Motion>", self.on_mouse_motion)
         self.canvas.bind("<Button-1>", self.on_canvas_click)
+
+    def on_mouse_motion(self, event: tkinter.Event):
+        self.canvas.delete("shadow")
+        x = _pix_to_board_space(event.x, self.engine.cfg)
+        y = _pix_to_board_space(event.y, self.engine.cfg)
+        if self.engine.board_state[y,  x] == 0:
+            self.canvas.create_oval(
+                        x * self.engine.cfg.cell_size - self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
+                        y * self.engine.cfg.cell_size - self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
+                        x * self.engine.cfg.cell_size + self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
+                        y * self.engine.cfg.cell_size + self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
+                        fill = "white" if self.engine.current_player == 1 else "black",
+                        outline = "",
+                        width = self.engine.cfg.pawn_radius,
+                        tags="shadow"
+                    )
 
     def on_canvas_click(self, event: tkinter.Event):
         move_pos = torch.Tensor([
@@ -102,8 +120,55 @@ class GomokuGameGUI:
             self.engine.play_move(move_pos)
         except ForbidenMoveException as e:
             print(e)
-        self.update_player_info()
+        # self.update_player_info()
+        if self.engine.winning_player != 0:
+            self.draw_board_on_canvas()
+            self.show_winner_window()
+            return
+        self.engine.current_player = self.engine.opponent
+        self.update_turn_display()
         self.draw_board_on_canvas()
+
+    def show_winner_window(self):
+        self.canvas.unbind("<Motion>")
+        self.canvas.unbind("<Button-1>")
+        self.winner_frame = tkinter.Frame(
+            self.board_frame,
+            bg="#252525"
+        )
+        self.winner_frame.pack(side=tkinter.BOTTOM, fill=tkinter.X, pady=10)
+
+        tkinter.Label(
+            self.winner_frame,
+            text=f"🎉 CONGRATULATIONS! {PLAYERS_NAMES[self.engine.winning_player]} WINS! 🎊",
+            font=("Arial", 40, "bold"),
+            fg="#FFD166",
+            bg="#252525"
+        ).pack(pady=10)
+
+        tkinter.Button(
+            self.winner_frame,
+            text="Restart",
+            font=("Arial", 40, "bold"),
+            command=self.restart_game
+        ).pack(pady=10)
+
+    def restart_game(self):
+        self.engine.board_state = _create_empty_board_state(self.engine.cfg.n_intersections)
+        self.engine.current_player = 1
+        self.engine.winning_player = 0
+        self.engine.captures = {1: 0, -1: 0}
+        self.engine.open_three = {1: 0, -1: 0}
+        self.engine.winning_coords = torch.empty(
+            0, 4,
+            device=self.engine.winning_coords.device,
+            dtype=torch.long
+        )
+        self.winner_frame.destroy()
+        self.canvas.bind("<Motion>", self.on_mouse_motion)
+        self.canvas.bind("<Button-1>", self.on_canvas_click)
+        self.draw_board_on_canvas()
+        self.update_player_info()
         self.update_turn_display()
 
     def update_player_info(self):
