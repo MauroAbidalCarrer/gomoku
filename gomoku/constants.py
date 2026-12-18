@@ -16,16 +16,7 @@ PLAYERS_NAMES = {
 }
 
 PATTERNS: dict[int, dict[int, torch.Tensor]] = {
-    "win_strike": {
-        1: torch.ones(5, device=DEVICE),
-        -1: torch.ones(5, device=DEVICE) * -1,
-    },
-    "open_three": {
-        1: torch.Tensor([0, 1, 1, 1, 0], device=DEVICE),
-        -1: torch.Tensor([0, -1, -1, -1, 0], device=DEVICE),
-    },
-    "capture": {
-        1: torch.Tensor([1, -1, -1, 1], device=DEVICE),
-        -1: torch.Tensor([-1, 1, 1, -1], device=DEVICE),
-    },
+    "win_strike":  torch.ones(5, device=DEVICE),
+    "open_three": torch.Tensor([0, 1, 1, 1, 0], device=DEVICE),
+    "capture": torch.Tensor([1, -1, -1, 1], device=DEVICE),
 }

@@ -38,7 +38,6 @@ class GomokuGame:
     
     @property
     def opponent(self) -> int:
-        # return 1 if self.current_player == 2 else 2
         return self.current_player * -1
 
     def play_move(self, move_pos: torch.Tensor):
@@ -47,7 +46,6 @@ class GomokuGame:
         if self.board_state[move_pos[0],  move_pos[1]] != 0:
             raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: can't replace an exisiting pawn!")
         self.board_state[move_pos[0],  move_pos[1]] = self.current_player
-        print(self.board_state, self.current_player)
         self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
             self.board_state[move_pos[0], move_pos[1]] = 0
@@ -60,15 +58,18 @@ class GomokuGame:
         else :
             self.current_player = self.opponent#2 if self.current_player == 1 else 1
 
+    # Check for open threes a second time after captures?
     def check_for_open_threes(self):
-        for player, pattern in PATTERNS["open_three"].items():
+        for player in (-1, 1):
+            pattern = player * PATTERNS["open_three"]
             _, n_open_threes, _ = _detect_pattern(self.board_state, pattern)
             if n_open_threes:
                 print(f"Player {player} has {n_open_threes} open threes.")
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):
-        for player, pattern in PATTERNS["capture"].items():
+        for player in (-1, 1):
+            pattern = player * PATTERNS["capture"]
             _, n_captures, capture_coords = _detect_pattern(self.board_state, pattern)
             self.captures[player] += n_captures
             for coord in capture_coords:
@@ -81,8 +82,8 @@ class GomokuGame:
         Recalculates winning variables from scratch.
         Resets their previous values before determining the current values.
         """
-        _, p1_n_strikes, p1_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"][1])
-        _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"][-1])
+        _, p1_n_strikes, p1_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"])
+        _, p2_n_strikes, p2_strikes = _detect_pattern(self.board_state, PATTERNS["win_strike"] * -1)
         self.winning_player = torch.tensor((0, p1_n_strikes, p2_n_strikes)).argmax().item()
         self.winning_coords = torch.cat((p1_strikes, p2_strikes))
         for player in (-1, 1):
