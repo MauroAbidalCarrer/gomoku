@@ -84,9 +84,8 @@ class GomokuGameEngine:
         for player in (-1, 1):
             pattern = player * PATTERNS["open_three"]
             _, n_open_threes, coords = _detect_pattern(self.board_state, pattern)
-            if n_open_threes:
-                print(f"Player {player} has {n_open_threes} open threes.")
-                print(coords)
+            # if n_open_threes:
+            #     print(f"Player {player} has {n_open_threes} open threes at coords: {coords}.")
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):

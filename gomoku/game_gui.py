@@ -113,7 +113,7 @@ class GomokuGameGUI:
         self.draw_board_grid()
         self.draw_pawns()
         self.draw_winning_strikes()
-        self.draw_allowed_moves()
+        # self.draw_allowed_moves()
         self.canvas.pack()
 
     def draw_board_grid(self):
