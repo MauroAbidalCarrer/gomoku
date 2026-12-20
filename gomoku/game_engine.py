@@ -1,11 +1,13 @@
 import tkinter
 from typing import Literal
-from itertools import product
 
 import torch
 
 from gomoku.config_classes import GomokuGameConfig
-from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PLAYERS_NAMES, PATTERNS
+from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
+
+
+OPEN_TWO = torch.Tensor([0, 1, 1, 0], device=DEVICE)
 
 
 class ForbidenMoveException(Exception):
@@ -15,7 +17,7 @@ class ForbidenMoveException(Exception):
         self.message = message
         super().__init__(self.message)
 
-class GomokuGame:
+class GomokuGameEngine:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
         # Holds the starting position of any winning strike.
@@ -32,7 +34,6 @@ class GomokuGame:
             1: 0,
             -1: 0
         }
-        
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
         self.players_captures: dict[int, tkinter.Label] = {}
     
@@ -58,13 +59,33 @@ class GomokuGame:
         else :
             self.current_player = self.opponent#2 if self.current_player == 1 else 1
 
+    @property 
+    def allowed_moves(self) -> torch.Tensor:
+        """Allowed moves of the current player as 2D boolean mask."""
+        empty_inters = self.board_state == 0
+
+        if self.open_three[self.current_player] == 1:
+            open_two_pattern = OPEN_TWO * self.current_player
+            _, _, open_two_coords = _detect_pattern(self.board_state, open_two_pattern)
+            open_twos_starts = open_two_coords[:, :2]
+            open_twos_ends = loc_from_coord_and_off(open_two_coords, 3)
+            empty_inters[open_twos_starts[:, 0], open_twos_starts[:, 1]] = False
+            empty_inters[open_twos_ends[:, 0], open_twos_ends[:, 1]] = False
+
+            empty_three_pattern = torch.Tensor([0, 1, 0, 1, 0]) * self.current_player
+            _, _, empty_three_coords = _detect_pattern(self.board_state, empty_three_pattern)
+            empty_three_middles = loc_from_coord_and_off(empty_three_coords, 2)
+            empty_inters[empty_three_middles[:, 0], empty_three_middles[:, 1]] = False
+            
+        return empty_inters
+
     # Check for open threes a second time after captures?
     def check_for_open_threes(self):
         for player in (-1, 1):
             pattern = player * PATTERNS["open_three"]
-            _, n_open_threes, _ = _detect_pattern(self.board_state, pattern)
-            if n_open_threes:
-                print(f"Player {player} has {n_open_threes} open threes.")
+            _, n_open_threes, coords = _detect_pattern(self.board_state, pattern)
+            # if n_open_threes:
+            #     print(f"Player {player} has {n_open_threes} open threes at coords: {coords}.")
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):
@@ -137,5 +158,8 @@ def _create_empty_board_state(n_intersections: int) -> torch.Tensor:
     )
 
 def loc_from_coord_and_off(coord: torch.Tensor, off: int) -> torch.Tensor:
-    return coord[:2] + coord[2:] * off
+    if coord.ndimension() == 1:
+        return coord[:2] + coord[2:] * off
+    else:
+        return coord[:, :2] + coord[:, 2:] * off
 

@@ -1,22 +1,28 @@
 import tkinter
-from typing import Literal
 from itertools import product
+from typing import Literal, Callable
 
 import torch
 
 from gomoku.config_classes import GomokuGameConfig
 from gomoku.constants import PLAYERS_NAMES
 from gomoku.game_engine import (
-    GomokuGame,
-    ForbidenMoveException,
+    GomokuGameEngine,
     loc_from_coord_and_off
 )
 
 
+bot_fn = Callable[[torch.Tensor, GomokuGameConfig, int],  torch.Tensor]
+
+
 class GomokuGameGUI:
-    def __init__(self, game_cfg: GomokuGameConfig):
-        self.engine = GomokuGame(game_cfg)
+    def __init__(self, engine: GomokuGameEngine):
+        self.engine = engine
         self.create_tkinter_gui()
+    
+    @property
+    def cfg(self) -> GomokuGameConfig:
+        return self.engine.cfg
 
     def create_tkinter_gui(self):
         self.root = tkinter.Tk()
@@ -85,23 +91,11 @@ class GomokuGameGUI:
         )
         self.engine.players_captures[player].pack(pady=10)
 
-    def start_game_loop(self):
-        self.root.mainloop()
-
     def create_game_canvas(self, parent: tkinter.Tk) -> tkinter.Canvas:
         self.canvas = tkinter.Canvas(parent, width=800, height=800)
         self.draw_board_on_canvas()
-        self.canvas.bind("<Button-1>", self.on_canvas_click)
-
-    def on_canvas_click(self, event: tkinter.Event):
-        move_pos = torch.Tensor([
-            _pix_to_board_space(event.y, self.engine.cfg),
-            _pix_to_board_space(event.x, self.engine.cfg),],
-        ).to(dtype=torch.long)
-        try:
-            self.engine.play_move(move_pos)
-        except ForbidenMoveException as e:
-            print(e)
+        
+    def update_display(self):
         self.update_player_info()
         self.draw_board_on_canvas()
         self.update_turn_display()
@@ -119,63 +113,71 @@ class GomokuGameGUI:
         self.draw_board_grid()
         self.draw_pawns()
         self.draw_winning_strikes()
+        # self.draw_allowed_moves()
         self.canvas.pack()
 
     def draw_board_grid(self):
         self.canvas.create_rectangle(
             0, 0,
-            self.engine.cfg.px_canvas_size, self.engine.cfg.px_canvas_size,
+            self.cfg.px_canvas_size, self.cfg.px_canvas_size,
             width = 10,
         )
-        for i in range(self.engine.cfg.n_intersections):
-            intersection_offset = self.engine.cfg.cell_size + i * self.engine.cfg.cell_size
+        for i in range(self.cfg.n_intersections):
+            intersection_offset = self.cfg.cell_size + i * self.cfg.cell_size
             # Vertical lines
             self.canvas.create_line(
                 0, intersection_offset,
-                self.engine.cfg.px_canvas_size, intersection_offset,
+                self.cfg.px_canvas_size, intersection_offset,
             )
             # Horizontal lines
             self.canvas.create_line(
                 intersection_offset, 0,
-                intersection_offset, self.engine.cfg.px_canvas_size,
+                intersection_offset, self.cfg.px_canvas_size,
             )
 
     def draw_pawns(self):
         filled_intersections = self.engine.board_state != 0
-        n_inters_range = range(self.engine.cfg.n_intersections)
+        n_inters_range = range(self.cfg.n_intersections)
         for x, y in product(n_inters_range, n_inters_range):
             if filled_intersections[y, x] == True:
                 self.canvas.create_oval(
-                    x * self.engine.cfg.cell_size - self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
-                    y * self.engine.cfg.cell_size - self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
-                    x * self.engine.cfg.cell_size + self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
-                    y * self.engine.cfg.cell_size + self.engine.cfg.pawn_radius + self.engine.cfg.cell_size,
+                    x * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
+                    y * self.cfg.cell_size - self.cfg.pawn_radius + self.cfg.cell_size,
+                    x * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
+                    y * self.cfg.cell_size + self.cfg.pawn_radius + self.cfg.cell_size,
                     fill = "white" if self.engine.board_state[y, x] == 1 else "black",
                     outline = "",
-                    width = self.engine.cfg.pawn_radius,
+                    width = self.cfg.pawn_radius,
                 )
 
     def draw_winning_strikes(self):
-        stirke_offset = self.engine.cfg.min_pawns_in_a_row_to_win - 1
+        strike_offset = self.cfg.min_pawns_in_a_row_to_win - 1
         winning_coords = self.engine.winning_coords + torch.tensor([1, 1, 0, 0], device=self.engine.winning_coords.device)
         for coords in winning_coords:
-            # coords[:2] += 1
-            start_x = coords[1].item() * self.engine.cfg.cell_size
-            start_y = coords[0].item() * self.engine.cfg.cell_size
+            start_x = coords[1].item() * self.cfg.cell_size
+            start_y = coords[0].item() * self.cfg.cell_size
             # have to reverse end_y and end_x bc idk why tbh
-            end_y, end_x = (loc_from_coord_and_off(coords, stirke_offset) * self.engine.cfg.cell_size).tolist()
+            end_y, end_x = (loc_from_coord_and_off(coords, strike_offset) * self.cfg.cell_size).tolist()
             self.canvas.create_line(start_x, start_y, end_x, end_y, fill="red")
 
-def _pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
+    def draw_allowed_moves(self):
+        allowed_moves = self.engine.allowed_moves
+        cell_size = self.cfg.cell_size
+        half_cell_size = self.cfg.cell_size / 2
+        for x, y in product(range(self.cfg.n_intersections), range(self.cfg.n_intersections)):
+            if allowed_moves[y, x]:
+                self.canvas.create_oval(
+                    x * cell_size + half_cell_size, y * cell_size + half_cell_size,
+                    x * cell_size + half_cell_size * 3, y * cell_size + half_cell_size * 3, # This is dumb I know...
+                    # fill="#80c0807c",
+                    fill="",
+                    outline="green",
+                )
+            
+def pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     """Returns the closest index in the board grid along an axis."""
     offset  = x - cfg.cell_size
     scaled  = offset / cfg.cell_size
     rounded = int(round(scaled))
     clamped = min(max(rounded, 0), cfg.n_intersections - 1)
     return clamped
-
-
-if __name__ == "__main__":
-    game_cfg = GomokuGameConfig()
-    game = GomokuGameGUI(game_cfg)
-    game.start_game_loop()
