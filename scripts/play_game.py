@@ -1,10 +1,9 @@
 import tkinter
-import argparse
-from typing import Literal, Callable, Optional
+from typing import Callable
 
 import torch
 
-from gomoku.constants import DEVICE
+from gomoku.heuristic import get_random_move
 from gomoku.config_classes import GomokuGameConfig
 from gomoku.game_gui import GomokuGameGUI, pix_to_board_space
 from gomoku.game_engine import GomokuGameEngine, ForbidenMoveException
@@ -54,14 +53,6 @@ class GomokuGame:
         if self.engine.current_player in self.bot_fns and self.engine.winning_player == 0:
             self.gui.root.after(self.bot_delay, self.play_bot_move)
 
-def random_move(game_engine: GomokuGameEngine) -> torch.Tensor:
-    n_inters = game_engine.cfg.n_intersections
-    probs = torch.rand((n_inters, n_inters), device=DEVICE)
-    allowed_moves = game_engine.allowed_moves
-    probs[~allowed_moves] = 0
-    move = probs.eq(probs.max()).argwhere()
-    return move[0]
-
 if __name__ == "__main__":
-    game = GomokuGame({1: random_move, -1: random_move}, 50)
+    game = GomokuGame({1: get_random_move, -1: get_random_move}, 50)
     game.start_game_loop()

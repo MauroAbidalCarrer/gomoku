@@ -1,11 +1,10 @@
-import tkinter
+import tkinter # TODO move to game gui, wtf is this doing here anyways???
 from typing import Literal
 
 import torch
 
 from gomoku.config_classes import GomokuGameConfig
 from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
-
 
 OPEN_TWO = torch.Tensor([0, 1, 1, 0], device=DEVICE)
 
@@ -35,11 +34,8 @@ class GomokuGameEngine:
             -1: 0
         }
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
+        # TODO move to game gui, wtf is this doing here anyways???
         self.players_captures: dict[int, tkinter.Label] = {}
-    
-    @property
-    def opponent(self) -> int:
-        return self.current_player * -1
 
     def play_move(self, move_pos: torch.Tensor):
         if self.winning_player != 0:
@@ -111,6 +107,14 @@ class GomokuGameEngine:
             if self.captures[player] >= 5:
                 print(f"Player {player} has more 4 captures.")
                 self.winning_player = self.current_player
+
+    @property
+    def is_over(self) -> bool:
+        return self.winning_player != 0 or self.board_state.ne(0).all().item()
+    
+    @property
+    def opponent(self) -> int:
+        return self.current_player * -1
 
 def _detect_pattern(
     board_state: torch.Tensor,
