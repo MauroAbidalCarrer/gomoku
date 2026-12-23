@@ -9,13 +9,6 @@ from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
 OPEN_TWO = torch.Tensor([0, 1, 1, 0], device=DEVICE)
 
 
-class ForbidenMoveException(Exception):
-    """Exception raised for custom error scenarios."""
-
-    def __init__(self, message):
-        self.message = message
-        super().__init__(self.message)
-
 class GomokuGameEngine:
     def __init__(self, cfg: GomokuGameConfig):
         self.cfg = cfg
@@ -37,17 +30,17 @@ class GomokuGameEngine:
         # TODO move to game gui, wtf is this doing here anyways???
         self.players_captures: dict[int, tkinter.Label] = {}
 
-    def play_move(self, move_pos: torch.Tensor):
+    def play_move(self, move: torch.Tensor):
         if self.winning_player != 0:
-            raise ForbidenMoveException("Can't play when the game is already finished!")
-        if self.board_state[move_pos[0],  move_pos[1]] != 0:
-            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: can't replace an exisiting pawn!")
-        self.board_state[move_pos[0],  move_pos[1]] = self.current_player
+            raise ForbidenMoveException("game is already finished", self, move)
+        if self.board_state[move[0],  move[1]] != 0:
+            raise ForbidenMoveException("can't replace an exisiting pawn", self, move)
+        self.board_state[move[0],  move[1]] = self.current_player
         self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
-            self.board_state[move_pos[0], move_pos[1]] = 0
+            self.board_state[move[0], move[1]] = 0
             self.open_three[self.current_player] -= 1
-            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: This move would make a second open three!")
+            raise ForbidenMoveException(f"This move would make a second open three", self, move)
         self.capture_rule()
         self.uppdate_winnning_vars()
         if self.winning_player != 0:
@@ -115,6 +108,24 @@ class GomokuGameEngine:
     @property
     def opponent(self) -> int:
         return self.current_player * -1
+
+class ForbidenMoveException(Exception):
+    """Exception raised for custom error scenarios."""
+
+    def __init__(
+        self,
+        message,
+        game: GomokuGameEngine,
+        move: torch.Tensor,
+    ):
+        self.message = message
+        self.game = game
+        self.move = move
+        super().__init__(self.message)
+        
+    def __str__(self):
+        move = self.move.tolist()
+        return f"Forbiden Move at {move[0], move[1]}: {self.message}."
 
 def _detect_pattern(
     board_state: torch.Tensor,
