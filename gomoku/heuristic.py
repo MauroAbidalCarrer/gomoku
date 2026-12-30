@@ -3,7 +3,7 @@ from copy import deepcopy
 import torch
 
 from gomoku.constants import DEVICE
-from gomoku.game_engine import GomokuGameEngine
+from gomoku.game_engine import GomokuGameEngine, ForbidenMoveException
 from gomoku.config_classes import GomokuGameConfig
 
 
@@ -34,6 +34,13 @@ def get_random_move(game_engine: GomokuGameEngine) -> torch.Tensor:
 if __name__ == "__main__":
     cfg = GomokuGameConfig()
     game = GomokuGameEngine(cfg)
-    print("rollout:", rollout(game))
-    print("100 rollouts:", rollouts(game, 100, True))
-    
+    try:
+        rollouts(game, 100, True)
+    except ForbidenMoveException as e:
+        print("Caught error:", e)
+        from gomoku.game_gui import GomokuGameGUI
+        gui = GomokuGameGUI(e.game_engine)
+        gui.draw_allowed_moves()
+        gui.draw_forbiden_move(e)
+        gui.draw_open_threes()
+        gui.root.mainloop()
