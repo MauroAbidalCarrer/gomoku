@@ -101,6 +101,7 @@ class GomokuGameGUI:
         self.update_player_info()
         self.draw_board_on_canvas()
         self.draw_allowed_moves()
+        self.draw_potential_n_open_threes()
         self.update_turn_display()
 
     def update_player_info(self):
@@ -116,7 +117,7 @@ class GomokuGameGUI:
         self.draw_board_grid()
         self.draw_pawns()
         self.draw_winning_strikes()
-        # self.draw_allowed_moves()
+        #self.draw_allowed_moves()
         self.canvas.pack()
 
     def draw_board_grid(self):
@@ -199,6 +200,16 @@ class GomokuGameGUI:
                 # have to reverse end_y and end_x bc idk why tbh
                 end_y, end_x = (loc_from_coord_and_off(coords, 2) * self.cfg.cell_size).tolist()
                 self.canvas.create_line(start_x, start_y, end_x, end_y, fill="blue")
+
+    def draw_potential_n_open_threes(self):
+        n_open_threes = self.engine.get_n_open_threes_after_move()
+        for x, y in product(range(self.cfg.n_intersections), range(self.cfg.n_intersections)):
+            self.canvas.create_text(
+                x * self.cfg.cell_size + self.cfg.cell_size,
+                y * self.cfg.cell_size + self.cfg.cell_size,
+                text=str(n_open_threes[y, x].item()),
+                fill="red",
+            )
 
 def pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     """Returns the closest index in the board grid along an axis."""
