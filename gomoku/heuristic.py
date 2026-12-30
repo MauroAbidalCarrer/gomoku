@@ -22,11 +22,10 @@ def get_random_move(game_engine: GomokuGameEngine) -> torch.Tensor:
     n_inters = game_engine.cfg.n_intersections
     probs = torch.rand((n_inters, n_inters), device=DEVICE) + 1
     allowed_moves = game_engine.allowed_moves
+    if allowed_moves.any().item() == False:
+        raise ValueError(f"Called get_random_move w/ a game engine w/ no more allowed moves for player {game_engine.current_player}.")
     probs[~allowed_moves] = 0
     max_prob = probs.max()
-    # TODO: Ideally just use game_engine.is_over
-    if max_prob == 0:
-        raise ValueError(f"Called get_random move but no more moves are allowed.")
     move = probs.eq(max_prob).argwhere()
     return move[0]
 
