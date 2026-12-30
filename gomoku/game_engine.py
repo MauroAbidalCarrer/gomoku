@@ -1,4 +1,3 @@
-import tkinter
 from typing import Literal
 
 import torch
@@ -7,15 +6,12 @@ from gomoku.config_classes import GomokuGameConfig
 from gomoku.constants import DEVICE, WIN_STRIKE_DIRS, PATTERNS
 
 
-OPEN_TWO = torch.Tensor([0, 1, 1, 0], device=DEVICE)
+# Actually we have to check two cells ahead in one direction.
+# And one in the other.  
+# This is bc if there is a stone after the empty intersection, adding a stone inbetween would make a "closed" three.
+OPEN_TWO = torch.Tensor([0, 0, 1, 1, 0], device=DEVICE)
+EMPTY_THREE =torch.Tensor([0, 1, 0, 1, 0], device=DEVICE) 
 
-
-class ForbidenMoveException(Exception):
-    """Exception raised for custom error scenarios."""
-
-    def __init__(self, message):
-        self.message = message
-        super().__init__(self.message)
 
 class GomokuGameEngine:
     def __init__(self, cfg: GomokuGameConfig):
@@ -35,23 +31,18 @@ class GomokuGameEngine:
             -1: 0
         }
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
-        self.players_captures: dict[int, tkinter.Label] = {}
-    
-    @property
-    def opponent(self) -> int:
-        return self.current_player * -1
 
-    def play_move(self, move_pos: torch.Tensor):
+    def play_move(self, move: torch.Tensor):
         if self.winning_player != 0:
-            raise ForbidenMoveException("Can't play when the game is already finished!")
-        if self.board_state[move_pos[0],  move_pos[1]] != 0:
-            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: can't replace an exisiting pawn!")
-        self.board_state[move_pos[0],  move_pos[1]] = self.current_player
+            raise ForbidenMoveException("game is already finished", self, move, self.current_player)
+        if self.board_state[move[0],  move[1]] != 0:
+            raise ForbidenMoveException("can't replace an exisiting pawn", self, move, self.current_player)
+        self.board_state[move[0],  move[1]] = self.current_player
         self.check_for_open_threes()
         if self.open_three[self.current_player] >= 2:
-            self.board_state[move_pos[0], move_pos[1]] = 0
+            self.board_state[move[0], move[1]] = 0
             self.open_three[self.current_player] -= 1
-            raise ForbidenMoveException(f"Forbiden move at {move_pos[0]} {move_pos[1]}: This move would make a second open three!")
+            raise ForbidenMoveException(f"this move would make a second open three", self, move, self.current_player)
         self.capture_rule()
         self.uppdate_winnning_vars()
         if self.winning_player != 0:
@@ -62,30 +53,45 @@ class GomokuGameEngine:
     @property 
     def allowed_moves(self) -> torch.Tensor:
         """Allowed moves of the current player as 2D boolean mask."""
-        empty_inters = self.board_state == 0
+        allowed_moves = self.board_state == 0
+        allowed_moves &= self.get_n_open_threes_after_move() < 2
+        return allowed_moves
 
-        if self.open_three[self.current_player] == 1:
-            open_two_pattern = OPEN_TWO * self.current_player
-            _, _, open_two_coords = _detect_pattern(self.board_state, open_two_pattern)
-            open_twos_starts = open_two_coords[:, :2]
-            open_twos_ends = loc_from_coord_and_off(open_two_coords, 3)
-            empty_inters[open_twos_starts[:, 0], open_twos_starts[:, 1]] = False
-            empty_inters[open_twos_ends[:, 0], open_twos_ends[:, 1]] = False
+    def get_n_open_threes_after_move(self) -> torch.Tensor:
+        n_open_threes = torch.zeros_like(self.board_state,  dtype=torch.uint8)
+        n_open_threes += self.open_three[self.current_player]
+        print("open twos:")
+        self.add_forbiden_inters(n_open_threes, OPEN_TWO, [0])
+        # print("reverse open twos:")
+        # self.add_forbiden_inters(n_open_threes, OPEN_TWO.flip(0), [1])
+        print("empty threes:")
+        self.add_forbiden_inters(n_open_threes, EMPTY_THREE, [2])
+        print("player", self.current_player, ", n potential open threes:")
+        print(n_open_threes)
+        print("====")
+        return n_open_threes
 
-            empty_three_pattern = torch.Tensor([0, 1, 0, 1, 0]) * self.current_player
-            _, _, empty_three_coords = _detect_pattern(self.board_state, empty_three_pattern)
-            empty_three_middles = loc_from_coord_and_off(empty_three_coords, 2)
-            empty_inters[empty_three_middles[:, 0], empty_three_middles[:, 1]] = False
-            
-        return empty_inters
+    def add_forbiden_inters(
+            self,
+            n_open_threes: torch.Tensor,
+            pattern: torch.Tensor,
+            offsets: list[int],
+        ) -> torch.Tensor:
+        """Adds the number of open three that would exist if the current player played at the given inter."""
+        pattern = pattern * self.current_player
+        _, _, coords = _detect_pattern(self.board_state, pattern)
+        print(coords)
+        for offset in offsets:
+            forbiden_locs = loc_from_coord_and_off(coords, offset)
+            n_open_threes[forbiden_locs[:, 0], forbiden_locs[:, 1]] += 1
 
     # Check for open threes a second time after captures?
     def check_for_open_threes(self):
         for player in (-1, 1):
             pattern = player * PATTERNS["open_three"]
             _, n_open_threes, coords = _detect_pattern(self.board_state, pattern)
-            # if n_open_threes:
-            #     print(f"Player {player} has {n_open_threes} open threes at coords: {coords}.")
+            if n_open_threes:
+                print(f"Player {player} has {n_open_threes} open threes at coords: {coords}.")
             self.open_three[player] = n_open_threes
 
     def capture_rule(self):
@@ -111,6 +117,34 @@ class GomokuGameEngine:
             if self.captures[player] >= 5:
                 print(f"Player {player} has more 4 captures.")
                 self.winning_player = self.current_player
+
+    @property
+    def is_over(self) -> bool:
+        return self.winning_player != 0 or self.board_state.ne(0).all().item()
+
+    @property
+    def opponent(self) -> int:
+        return self.current_player * -1
+
+class ForbidenMoveException(Exception):
+    """Exception raised for custom error scenarios."""
+
+    def __init__(
+        self,
+        message,
+        game: GomokuGameEngine,
+        move: torch.Tensor,
+        player: int,
+    ):
+        self.message = message
+        self.game_engine = game
+        self.move = move
+        self.player = player
+        super().__init__(self.message)
+
+    def __str__(self):
+        move = self.move.tolist()
+        return f"Forbiden move for player {self.player} at {move[0], move[1]}: {self.message}."
 
 def _detect_pattern(
     board_state: torch.Tensor,
@@ -162,4 +196,3 @@ def loc_from_coord_and_off(coord: torch.Tensor, off: int) -> torch.Tensor:
         return coord[:2] + coord[2:] * off
     else:
         return coord[:, :2] + coord[:, 2:] * off
-
