@@ -1,4 +1,3 @@
-import tkinter # TODO move to game gui, wtf is this doing here anyways???
 from typing import Literal
 
 import torch
@@ -32,8 +31,6 @@ class GomokuGameEngine:
             -1: 0
         }
         self.board_state = _create_empty_board_state(self.cfg.n_intersections)
-        # TODO move to game gui, wtf is this doing here anyways???
-        self.players_captures: dict[int, tkinter.Label] = {}
 
     def play_move(self, move: torch.Tensor):
         if self.winning_player != 0:

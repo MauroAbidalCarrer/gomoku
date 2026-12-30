@@ -27,6 +27,7 @@ class GomokuGameGUI:
         return self.engine.cfg
 
     def create_tkinter_gui(self):
+        self.players_captures: dict[int, tkinter.Label] = {}
         self.root = tkinter.Tk()
         self.root.title("gomoku")
         self.root.config(bg="#000000") # Set background color to white.
@@ -84,14 +85,14 @@ class GomokuGameGUI:
         )
         self.turn_labels[player].pack(pady=25)
 
-        self.engine.players_captures[player] = tkinter.Label(
+        self.players_captures[player] = tkinter.Label(
             frame,
             text=f"Captures: {self.engine.captures[1]} / 5",
             font=("Arial", 25),
             fg="#E0E0E0",
             bg="#252525"
         )
-        self.engine.players_captures[player].pack(pady=10)
+        self.players_captures[player].pack(pady=10)
 
     def create_game_canvas(self, parent: tkinter.Tk) -> tkinter.Canvas:
         self.canvas = tkinter.Canvas(parent, width=800, height=800)
@@ -105,8 +106,8 @@ class GomokuGameGUI:
         self.update_turn_display()
 
     def update_player_info(self):
-        self.engine.players_captures[1].config(text=f"Captures: {self.engine.captures[1]} / 5")
-        self.engine.players_captures[-1].config(text=f"Captures: {self.engine.captures[-1]} / 5")
+        self.players_captures[1].config(text=f"Captures: {self.engine.captures[1]} / 5")
+        self.players_captures[-1].config(text=f"Captures: {self.engine.captures[-1]} / 5")
 
     def draw_board_on_canvas(self):
         """
