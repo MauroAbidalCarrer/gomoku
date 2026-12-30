@@ -23,7 +23,7 @@ class GomokuGame:
         self.gui.canvas.bind("<Button-1>", self.on_canvas_click)
 
     def start_game_loop(self):
-        if 1 in self.bot_fns:
+        if -1 in self.bot_fns:
             self.play_bot_move()
         self.gui.root.mainloop()
 
@@ -50,7 +50,7 @@ class GomokuGame:
     def play_move(self, move: torch.Tensor):
         self.engine.play_move(move)
         self.gui.update_display()
-        if self.engine.current_player in self.bot_fns and self.engine.winning_player == 0:
+        if self.engine.current_player in self.bot_fns and not self.engine.is_over:
             self.gui.root.after(self.bot_delay, self.play_bot_move)
 
 if __name__ == "__main__":
