@@ -5,10 +5,12 @@ from typing import Literal, Callable
 import torch
 
 from gomoku.config_classes import GomokuGameConfig
-from gomoku.constants import PLAYERS_NAMES
+from gomoku.constants import PLAYERS_NAMES, PATTERNS
 from gomoku.game_engine import (
     GomokuGameEngine,
-    loc_from_coord_and_off
+    loc_from_coord_and_off,
+    ForbidenMoveException,
+    _detect_pattern
 )
 
 
@@ -98,6 +100,7 @@ class GomokuGameGUI:
     def update_display(self):
         self.update_player_info()
         self.draw_board_on_canvas()
+        self.draw_allowed_moves()
         self.update_turn_display()
 
     def update_player_info(self):
@@ -169,11 +172,34 @@ class GomokuGameGUI:
                 self.canvas.create_oval(
                     x * cell_size + half_cell_size, y * cell_size + half_cell_size,
                     x * cell_size + half_cell_size * 3, y * cell_size + half_cell_size * 3, # This is dumb I know...
-                    # fill="#80c0807c",
                     fill="",
                     outline="green",
                 )
-            
+
+    def draw_forbiden_move(self, exception: ForbidenMoveException):
+        cell_size = self.cfg.cell_size
+        half_cell_size = self.cfg.cell_size / 2
+        self.canvas.create_oval(
+            exception.move[1].item() * cell_size + half_cell_size,
+            exception.move[0].item() * cell_size + half_cell_size,
+            exception.move[1].item() * cell_size + half_cell_size * 3,
+            exception.move[0].item() * cell_size + half_cell_size * 3,
+            fill="",
+            outline="red",
+        )
+
+    def draw_open_threes(self):
+        for player in (-1, 1):
+            pattern = player * PATTERNS["open_three"]
+            _, n_open_threes, open_three_coords = _detect_pattern(self.engine.board_state, pattern)
+            print(f"Player {player} has {n_open_threes} open threes at coords: {open_three_coords}.")
+            for coords in open_three_coords:
+                start_x = coords[1].item() * self.cfg.cell_size
+                start_y = coords[0].item() * self.cfg.cell_size
+                # have to reverse end_y and end_x bc idk why tbh
+                end_y, end_x = (loc_from_coord_and_off(coords, 2) * self.cfg.cell_size).tolist()
+                self.canvas.create_line(start_x, start_y, end_x, end_y, fill="blue")
+
 def pix_to_board_space(x: int, cfg: GomokuGameConfig) -> int:
     """Returns the closest index in the board grid along an axis."""
     offset  = x - cfg.cell_size
